@@ -1,0 +1,475 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Publicly non-sensitive display profile for a SkillVault member (PII isolated in private subcollection).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "preferredCurrency": {
+          "type": "string",
+          "enum": ["NGN", "USD", "GBP", "EUR", "CAD", "GHS", "KES", "ZAR"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "affiliate", "authorized_admin", "super_admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "nickname", "preferredCurrency", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII and account security metadata isolated strictly to account owner and admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "firebaseProvider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "status", "firebaseProvider", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Authoritative RBAC admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["authorized_admin", "super_admin"]
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "grantedBy", "createdAt"]
+    },
+    "CatalogBook": {
+      "title": "CatalogBook",
+      "description": "Published or draft SkillVault book metadata linked to Firebase Storage asset paths.",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "categorySlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "productFormat": {
+          "type": "string",
+          "enum": ["pdf_guide", "digital_book", "both"]
+        },
+        "priceNgn": {
+          "type": "number"
+        },
+        "isFree": {
+          "type": "boolean"
+        },
+        "publicationStatus": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "firebaseStoragePath": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "pdfSizeBytes": {
+          "type": "number"
+        },
+        "pdfPageCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookId",
+        "slug",
+        "title",
+        "author",
+        "categorySlug",
+        "categoryName",
+        "productFormat",
+        "priceNgn",
+        "isFree",
+        "publicationStatus",
+        "firebaseStoragePath",
+        "pdfSizeBytes",
+        "pdfPageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LibraryDocument": {
+      "title": "LibraryDocument",
+      "description": "Metadata registry for standalone admin documents stored in Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "docUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "categorySlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "fileFormat": {
+          "type": "string",
+          "enum": ["pdf", "docx", "txt", "md", "json"]
+        },
+        "firebaseStoragePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "firebaseDownloadUrl": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "fileSizeBytes": {
+          "type": "number"
+        },
+        "sha256": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "publicationStatus": {
+          "type": "string",
+          "enum": ["published", "draft"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "docUid",
+        "title",
+        "categorySlug",
+        "fileFormat",
+        "firebaseStoragePath",
+        "firebaseDownloadUrl",
+        "fileSizeBytes",
+        "sha256",
+        "publicationStatus",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserLibraryItem": {
+      "title": "UserLibraryItem",
+      "description": "User reading progress and saved/unlocked book record in Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "accessType": {
+          "type": "string",
+          "enum": ["saved", "free", "purchased", "subscription"]
+        },
+        "readingProgressPct": {
+          "type": "number"
+        },
+        "lastPage": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "bookId", "slug", "title", "accessType", "readingProgressPct", "lastPage", "createdAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Payment order snapshot anchored to verified Paystack checkout.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productSlug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 8
+        },
+        "paymentProvider": {
+          "type": "string",
+          "enum": ["paystack"]
+        },
+        "paymentReference": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "completed", "failed", "refunded"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "userId",
+        "productSlug",
+        "amount",
+        "currency",
+        "paymentProvider",
+        "paymentReference",
+        "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupManifest": {
+      "title": "BackupManifest",
+      "description": "Admin-only verification record for platform backup archives.",
+      "type": "object",
+      "properties": {
+        "backupUid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "backupType": {
+          "type": "string",
+          "enum": ["manual", "scheduled"]
+        },
+        "fileCount": {
+          "type": "number"
+        },
+        "totalSizeBytes": {
+          "type": "number"
+        },
+        "checksumSha256": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "encrypted": {
+          "type": "boolean"
+        },
+        "sqliteIntegrity": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "backupUid",
+        "backupType",
+        "fileCount",
+        "totalSizeBytes",
+        "checksumSha256",
+        "encrypted",
+        "sqliteIntegrity",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/public/{docId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public display profile with PII isolated to private subcollection."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner/admin-only private PII record."
+    },
+    "/users/{userId}/library/{bookId}": {
+      "schema": { "$ref": "#/entities/UserLibraryItem" },
+      "description": "User reading progress and library shelf items."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Server/admin RBAC allowlist."
+    },
+    "/catalogBooks/{bookId}": {
+      "schema": { "$ref": "#/entities/CatalogBook" },
+      "description": "Catalog book records with Firebase Storage object references."
+    },
+    "/libraryDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/LibraryDocument" },
+      "description": "Admin Document Library registry backed by Firebase Storage."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Customer order records."
+    },
+    "/backupManifests/{backupUid}": {
+      "schema": { "$ref": "#/entities/BackupManifest" },
+      "description": "Admin-only backup verification manifests."
+    }
+  }
+}

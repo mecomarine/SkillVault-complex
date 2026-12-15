@@ -1,0 +1,710 @@
+import type { GuideBlueprint } from './types.ts';
+
+const CAT_SLUG = 'artificial-intelligence-technology';
+const CAT_CODE = 'B';
+const CAT_NAME = 'Artificial Intelligence & Technology';
+const COVER = '/src/assets/images/cover_ai_technology_1796315020245.jpg';
+const DISCLAIMER_AI =
+  'Technical & Accuracy Notice: AI models, APIs, pricing tiers, and platform interfaces evolve frequently. Verify model terms of service, data privacy controls, and factual outputs against official vendor documentation before deploying systems in production or regulated workflows.';
+
+interface TopicSeed {
+  num: number;
+  slug: string;
+  title: string;
+  subtitle: string;
+  priceNgn: number;
+  priceUsd: number;
+  priceGbp: number;
+  featured?: boolean;
+  description: string;
+  learn: string[];
+  audience: string[];
+  intro: string;
+  framework: Array<{ stage: string; detail: string }>;
+  chapterTopics: Array<{
+    title: string;
+    summary: string;
+    mechanism: string;
+    protocol: string;
+    bullets: string[];
+    checklist: string[];
+    tableHeaders: string[];
+    tableRows: string[][];
+    calloutTitle: string;
+    calloutBody: string;
+  }>;
+  caseTitle: string;
+  caseContext: string;
+  caseSteps: string[];
+  caseOutcome: string;
+  weeks: Array<{ week: string; focus: string; tasks: string[] }>;
+  conclusion: string;
+  refs: Array<{ title: string; publisher: string; url: string; note: string }>;
+}
+
+function buildCategoryBGuide(s: TopicSeed): GuideBlueprint {
+  return {
+    guideNumber: s.num,
+    slug: s.slug,
+    title: s.title,
+    subtitle: s.subtitle,
+    categorySlug: CAT_SLUG,
+    categoryCode: CAT_CODE,
+    categoryName: CAT_NAME,
+    coverImage: COVER,
+    priceNgn: s.priceNgn,
+    priceUsd: s.priceUsd,
+    priceGbp: s.priceGbp,
+    isFeatured: Boolean(s.featured),
+    description: s.description,
+    whatYouLearn: s.learn,
+    whoIsItFor: s.audience,
+    disclaimer: DISCLAIMER_AI,
+    introduction: s.intro,
+    frameworkSteps: s.framework,
+    chapters: s.chapterTopics.map((c, idx) => ({
+      number: idx + 1,
+      title: c.title,
+      summary: c.summary,
+      keyTakeaways: c.bullets.slice(0, 3),
+      coreMechanism: c.mechanism,
+      implementationProtocol: c.protocol,
+      bulletPoints: c.bullets,
+      checklist: c.checklist,
+      table: { headers: c.tableHeaders, rows: c.tableRows },
+      callout: { title: c.calloutTitle, body: c.calloutBody },
+    })),
+    illustrativeCaseStudy: {
+      title: s.caseTitle,
+      context: s.caseContext,
+      executionSteps: s.caseSteps,
+      realisticOutcomes: s.caseOutcome,
+    },
+    actionPlan30Days: s.weeks,
+    conclusion: s.conclusion,
+    references: s.refs,
+  };
+}
+
+function makeChapters(topics: Array<[string, string, string, string, string[], string[], [string, string][], string, string]>) {
+  return topics.map(([title, summary, mechanism, protocol, bullets, checklist, pairs, calloutTitle, calloutBody]) => ({
+    title,
+    summary,
+    mechanism,
+    protocol,
+    bullets,
+    checklist,
+    tableHeaders: ['Dimension', 'Practical Guidance'],
+    tableRows: pairs,
+    calloutTitle,
+    calloutBody,
+  }));
+}
+
+const SEEDS_B: TopicSeed[] = [
+  {
+    num: 11,
+    slug: 'complete-beginners-guide-to-artificial-intelligence',
+    title: "The Complete Beginner's Guide to Artificial Intelligence",
+    subtitle: 'How Modern Machine Learning, Large Language Models, Multimodal AI, and Responsible Workflows Actually Work',
+    priceNgn: 4500,
+    priceUsd: 4.99,
+    priceGbp: 3.99,
+    featured: true,
+    description: 'Demystify Artificial Intelligence from first principles: neural networks, tokens, context windows, hallucinations, multimodal tools, and safe everyday adoption.',
+    learn: [
+      'Understand the difference between classical ML, deep learning, and generative AI',
+      'Learn how tokens, context windows, and probability sampling shape model responses',
+      'Spot hallucinations, bias, and privacy pitfalls before relying on AI output',
+      'Apply practical daily AI habits for study, research, writing, and planning',
+      'Navigate ethical copyright, academic integrity, and workplace policies safely',
+    ],
+    audience: [
+      'Curious beginners overwhelmed by technical jargon and social hype',
+      'Students, teachers, and office professionals adopting AI responsibly',
+      'Founders seeking clear executive literacy on AI capabilities and limits',
+    ],
+    intro: 'Artificial Intelligence is neither magic consciousness nor an incomprehensible black box reserved for PhD researchers. At its core, modern generative AI learns statistical patterns across massive corpora of human text, code, images, and audio so it can predict helpful continuations and transformations.\n\nThis guide equips non-technical readers with crystal-clear mental models of how AI actually works, where it excels, where it fails predictably, and how to use it productively every day.',
+    framework: [
+      { stage: 'Mental Model', detail: 'Grasp tokens, prediction, context windows, and grounding.' },
+      { stage: 'Daily Habits', detail: 'Use AI for drafting, summarizing, tutoring, and brainstorming.' },
+      { stage: 'Verification', detail: 'Fact-check citations, math, dates, and code outputs.' },
+      { stage: 'Safe Governance', detail: 'Protect personal PII and follow institutional AI rules.' },
+    ],
+    chapterTopics: makeChapters([
+      ['What Artificial Intelligence Actually Is (Without Hype)', 'Distinguishing narrow ML, deep learning, and generative transformers', 'Artificial Intelligence is an umbrella field covering systems that perform tasks requiring pattern recognition or decision support. Traditional Machine Learning predicts numbers or categories (fraud detection, weather forecasts), while Generative AI (LLMs like Gemini and ChatGPT) generates new coherent text, images, and code.', 'Start by categorizing problems into prediction/classification vs. synthesis/drafting so you pick the right tool.', ['AI learns statistical patterns rather than human consciousness', 'Specialized calculators beat LLMs at strict arithmetic', 'Multimodal models process text, images, audio, and PDFs together'], ['Identify 3 daily tasks suited to synthesis vs. strict calculation', 'Read official model overview docs', 'Note tasks requiring 100% deterministic accuracy'], [['Traditional ML', 'Numeric prediction & tabular classification'], ['Generative AI', 'Drafting, summarizing, Q&A, multimodal synthesis']], 'Pattern Engine, Not Oracle', 'Treat an LLM like a remarkably widely read assistant who still needs your judgment and verification.'],
+      ['Tokens, Context Windows & Why Prompts Matter', 'Understanding model memory limits and how input structure guides output', 'Language models read text in chunks called tokens (roughly 3/4 of a word in English). Everything inside the active conversation—your instructions, pasted PDFs, and prior replies—occupies the context window. Clear structure inside that window steers prediction accuracy.', 'Keep conversations focused on one topic per thread so old unrelated text does not confuse later answers.', ['Start fresh chats for unrelated topics', 'Provide background context and desired format explicitly', 'Break massive multi-part requests into clean sequential steps'], ['Test breaking a complex task into 2 turns vs. 1 giant prompt', 'Check model context limits when uploading large PDFs', 'Use clear headings inside prompts'], [['Token', 'Sub-word unit used to measure input & output'], ['Context Window', 'Active working memory of a single chat session']], 'Fresh Thread Rule', 'If a chat goes off-track after 10 corrections, open a clean thread with a sharper initial prompt.'],
+      ['Why AI Hallucinates & How to Verify Facts', 'Preventing confident-sounding errors in dates, laws, and citations', 'Because language models predict plausible next tokens rather than querying a certified ledger by default, they can invent plausible book titles, case citations, or statistics when asked about obscure facts. Grounding models with uploaded source documents or verified web search reduces errors dramatically.', 'Require models to quote directly from pasted source material and say "Not stated in provided text" when absent.', ['Never cite statistics or legal clauses without opening primary sources', 'Upload your own PDF/notes when asking for summaries', 'Use search-grounded modes for current events'], ['Cross-check every URL and statistic in generated drafts', 'Enable search grounding when researching timely facts', 'Keep critical math in spreadsheets'], [['Hallucination', 'Plausible but fabricated fact or citation'], ['Grounding', 'Anchoring answers to uploaded docs or live search']], 'Trust, Then Verify', 'Fluency is not proof of accuracy—verify every number, quote, and legal claim before publishing.'],
+      ['Multimodal AI: Working With Images, PDFs & Audio', 'Going beyond plain text boxes into visual and document analysis', 'Modern models accept PDFs, handwritten whiteboard photos, spreadsheets, and audio recordings directly. You can photograph a complex form or upload a 40-page policy PDF to extract structured summaries and action lists.', 'Always verify extracted figures from scanned images, especially small table numbers.', ['Upload clear, well-lit photos of diagrams or study notes', 'Ask for structured JSON/tables when extracting PDF specs', 'Respect copyright when analyzing third-party media'], ['Test uploading 1 public PDF report for structured summary', 'Verify 5 extracted numbers against the original pages', 'Check audio transcript accuracy'], [['Document Q&A', 'Extract clauses, tables, and checklists from PDFs'], ['Visual Analysis', 'Explain charts, UI errors, or whiteboard sketches']], 'Show, Don\'t Just Describe', 'Uploading a screenshot of an error message or chart saves paragraphs of explanation.'],
+      ['AI for Study, Skill Acquisition & Socratic Tutoring', 'Using AI to accelerate genuine understanding rather than skipping learning', 'Using AI to copy homework leaves you helpless in interviews. Using AI as a Socratic tutor—asking it to quiz you, explain concepts with analogies, and critique your draft reasoning—accelerates mastery significantly.', 'Prompt the model: "Quiz me one question at a time on [topic] and explain my mistakes without giving away the next answer."', ['Ask for multiple mental models or real-world analogies', 'Have AI generate practice flashcards and mock interview questions', 'Write your own summary first, then ask AI to spot gaps'], ['Run a 10-minute Socratic quiz session on a current skill', 'Check school/employer AI disclosure policies', 'Verify textbook definitions independently'], [['Passive Copying', 'Zero retention; fails exams and live interviews'], ['Active Tutoring', 'Quizzes, feedback loops, and deeper comprehension']], 'Learn With Friction', 'Struggling to answer practice questions first—before viewing explanations—is what builds lasting skill.'],
+      ['AI in Everyday Office & Personal Productivity', 'Drafting emails, meeting agendas, travel plans, and project checklists cleanly', 'From turning messy bullet notes into clear stakeholder memos to building weekly meal/budget templates, AI eliminates "blank page paralysis." The human remains chief editor.', 'Feed raw bullet points of what you actually want to say so the draft sounds like you rather than corporate clichés.', ['Supply your real points before asking for an email draft', 'Ask for 3 concise length options (short, medium, detailed)', 'Personalize greetings and specifics before hitting send'], ['Convert 1 messy set of meeting notes into an action table', 'Create a reusable personal weekly planning prompt', 'Audit tone for natural human voice'], [['Input', 'Raw 5-bullet thoughts from your notes'], ['Output', 'Structured memo ready for quick final edit']], 'Human Voice Last', 'Always trim overly formal filler phrases so colleagues recognize your authentic voice.'],
+      ['Privacy, Data Security & Workplace Boundaries', 'Knowing what never to paste into consumer chatbots', 'Free consumer tools may log prompts for safety review or model training unless disabled in settings. Never paste passwords, API keys, medical IDs, banking credentials, or confidential employer trade secrets into unapproved consumer interfaces.', 'Use placeholder names (`[Client A]`, `[Amount X]`) when drafting sensitive documents.', ['Disable chat-history training in account privacy settings where offered', 'Never paste secrets, API keys, or customer PII', 'Check company IT rules before uploading internal files'], ['Review privacy toggle in your primary AI account', 'Adopt placeholder masking habit for client names', 'Confirm approved enterprise tools at work'], [['Safe Input', 'Public articles, anonymized outlines, study questions'], ['Unsafe Input', 'Passwords, client bank data, unredacted contracts']], 'Anonymize by Default', 'Replacing real company and person names takes 10 seconds and eliminates confidentiality risk.'],
+      ['Building Your Ongoing AI Literacy Roadmap', 'Staying grounded as tools evolve without chasing every weekly trend', 'New models launch constantly, yet core competencies—problem framing, context structuring, critical verification, and domain judgment—remain constant. Focus on mastering 2–3 reliable tools deeply rather than bookmarking 100 random apps.', 'Dedicate 1 hour weekly to testing one practical workflow improvement in your actual job or studies.', ['Stick to 1–2 primary frontier platforms (e.g. Google Gemini, ChatGPT, Claude)', 'Follow official release notes over sensational clickbait', 'Measure actual time saved and quality gained'], ['Pick 2 core tools to master this month', 'Document 3 prompts that genuinely improve your week', 'Share verified workflows with teammates'], [['Tool Hopping', 'Constant distraction, shallow results'], ['Workflow Mastery', 'Deep fluency, reliable daily leverage']], 'Depth Over Noise', 'One well-crafted workflow used every week beats fifty unused bookmarks.'],
+    ]),
+    caseTitle: 'Using Socratic AI Tutoring & Document Synthesis to Prepare for a Project Management Certification',
+    caseContext: 'An illustrative scenario featuring Musa, a junior coordinator studying after work who struggled with dense methodology textbooks.',
+    caseSteps: [
+      'Uploaded public syllabus outlines and asked the AI to map unfamiliar terminology using everyday logistics analogies.',
+      'Asked for 10 scenario-based multiple-choice questions per chapter, answering manually before requesting feedback.',
+      'Verified every formula and definition against the official PMI handbook.',
+      'Created personal condensed revision checklists in his own words.',
+    ],
+    caseOutcome: 'Shows how active AI tutoring accelerates comprehension when paired with official source verification.',
+    weeks: [
+      { week: 'Week 1', focus: 'Core Foundations', tasks: ['Learn tokens, context windows & hallucinations', 'Review privacy/training settings', 'Test 5 clear structured prompts'] },
+      { week: 'Week 2', focus: 'Document & Study Workflows', tasks: ['Practice summarizing 1 public PDF accurately', 'Run Socratic quiz drill', 'Verify all facts against source'] },
+      { week: 'Week 3', focus: 'Productivity Integration', tasks: ['Build 3 daily writing/planning templates', 'Practice anonymizing sensitive text', 'Test multimodal image/table extraction'] },
+      { week: 'Week 4', focus: 'Critical Mastery', tasks: ['Audit time saved vs. manual work', 'Drop redundant tools', 'Write personal AI usage standard'] },
+    ],
+    conclusion: 'Artificial Intelligence amplifies clear thinking and structured curiosity. Master the mental models, verify everything critical, and treat AI as an assistant—never an unchecked authority.',
+    refs: [
+      { title: 'Google AI Essentials & Learning Resources', publisher: 'Google', url: 'https://grow.google/ai/', note: 'Accessible foundational AI literacy courses.' },
+      { title: 'NIST AI Risk Management Framework', publisher: 'NIST', url: 'https://www.nist.gov/itl/ai-risk-management-framework', note: 'Authoritative guidance on trustworthy and safe AI usage.' },
+      { title: 'Google Gemini API & Model Concepts', publisher: 'Google AI', url: 'https://ai.google.dev/gemini-api/docs', note: 'Official technical documentation on tokens, context, and safety.' },
+    ],
+  },
+  {
+    num: 12,
+    slug: 'chatgpt-mastery-practical-work-business',
+    title: 'ChatGPT Mastery: Practical Applications for Work and Business',
+    subtitle: 'Custom Instructions, Data Analysis, SOP Drafting, Marketing Support, Customer Comms, and Team Governance',
+    priceNgn: 4500,
+    priceUsd: 4.99,
+    priceGbp: 3.99,
+    description: 'Turn ChatGPT from a casual Q&A toy into a reliable workplace assistant for writing, spreadsheet analysis, meeting synthesis, and standardized team workflows.',
+    learn: [
+      'Configure Custom Instructions and specialized GPT/Project workspaces for consistent tone',
+      'Analyze CSV spreadsheets, visualize trends, and clean tabular exports cleanly',
+      'Draft structured executive memos, proposals, SOPs, and customer FAQs faster',
+      'Use multi-step iterative prompting to elevate rough ideas into polished deliverables',
+      'Establish safe team policies covering confidentiality, accuracy, and human sign-off',
+    ],
+    audience: [
+      'Managers, marketers, analysts, and team leads using ChatGPT daily',
+      'Small business owners seeking practical time savings across admin & marketing',
+      'Professionals wanting repeatable prompt frameworks rather than one-off guesses',
+    ],
+    intro: 'Most professionals use less than 10% of ChatGPT\'s real workplace capability—typing brief one-line questions and settling for generic answers. When configured with clear role constraints, structured workflows, and real business context, it becomes a versatile drafting, analysis, and brainstorming partner.\n\nThis guide walks through practical business applications across communications, spreadsheet analysis, operations, and customer support.',
+    framework: [
+      { stage: 'Workspace Setup', detail: 'Configure Custom Instructions, Projects, and privacy controls.' },
+      { stage: 'Context Loading', detail: 'Supply brand voice samples, audience profiles, and real notes.' },
+      { stage: 'Iterative Polish', detail: 'Critique, constrain length, and format tables/checklists.' },
+      { stage: 'Team Standard', detail: 'Enforce human fact-checking and PII protection across staff.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Workspace Setup, Privacy Controls & Custom Instructions', 'Configuring your baseline preferences once so every session starts sharper', 'Custom Instructions let you define your role, industry, preferred formatting (concise bullets, British/US spelling, no fluff), and output tone globally. Turning off "Improve the model for everyone" or using Business/Team workspaces protects confidential drafts.', 'Set explicit style rules: avoid buzzwords, flag uncertainty instead of guessing, and ask clarifying questions when a brief is ambiguous.', ['Configure Custom Instructions with role & style rules', 'Review Data Controls before pasting business notes', 'Organize recurring tasks inside dedicated Projects/Custom GPTs'], ['Review ChatGPT Data Controls privacy toggle', 'Write crisp 2-box Custom Instructions', 'Create separate workspace threads per client/project'], [['Default Chat', 'Generic tone, repetitive intros'], ['Configured Profile', 'Concise, structured, tailored to your industry']], 'Ask First Rule', 'Add "If my request lacks key constraints, ask up to 3 brief questions before drafting" to your instructions.'],
+      ['The R-C-F-C Prompting Formula for Workplace Deliverables', 'Role, Context, Format, and Constraints for consistent first-draft quality', 'Vague prompts create vague prose. Specifying Role (who drafts), Context (audience & facts), Format (table, memo, email), and Constraints (word limit, banned clichés, tone) cuts editing time in half.', 'Keep a personal swipe file of your top 10 R-C-F-C workplace templates.', ['Always name the reader and the decision they must make', 'Specify output structure (e.g., 3-column table or 200-word email)', 'Include 1–2 examples of your preferred writing style'], ['Rewrite 3 common weekly tasks into R-C-F-C prompts', 'Save templates in Notion or text expander', 'Test output consistency across 2 runs'], [['Role & Context', 'Senior Ops Lead writing to busy retail partners'], ['Format & Limits', '150-word email + 3 bullet next steps']], 'Constraints Create Quality', 'Word limits and explicit exclusions ("no exclamation marks or sales hype") dramatically sharpen business prose.'],
+      ['Executive Writing: Proposals, Memos & Difficult Emails', 'Drafting clear, diplomatic, persuasive business communications', 'Whether declining a scope request politely, summarizing a 20-page vendor quote, or pitching a partnership, ChatGPT excels at generating calm structural options you can refine.', 'Paste your honest rough thoughts first, then ask for 2 versions: "Direct & Executive" and "Warm & Collaborative."', ['Draft tough client conversations calmly without emotional heat', 'Summarize long email threads into "Status / Blocker / Needed Decision"', 'Always personalize numbers, dates, and names manually'], ['Draft 1 scope-change response using dual-tone options', 'Convert a rambling document into a 1-page executive brief', 'Verify recipient details before sending'], [['Rough Input', 'Unfiltered bullet notes of true constraints'], ['Polished Output', 'Diplomatic, structured client message']], 'Never Outsource Judgment', 'Use AI to smooth phrasing—never to make binding legal or pricing commitments without review.'],
+      ['Spreadsheet & CSV Data Analysis Workflows', 'Summarizing sales logs, cleaning columns, and generating chart ideas safely', 'Using Code Interpreter / Data Analysis mode, you can upload anonymized CSV exports to spot outliers, compute cohort summaries, write complex Excel/Sheets formulas, and draft clean visualization scripts.', 'Strip customer names, emails, and phone numbers before uploading sample CSVs unless on an approved zero-retention enterprise plan.', ['Ask ChatGPT to write exact Google Sheets/Excel formulas you can inspect', 'Verify summary totals independently inside your spreadsheet', 'Use synthetic column IDs when testing sensitive datasets'], ['Remove PII columns from a sample CSV', 'Ask for top 5 anomalies & Excel pivot instructions', 'Cross-check 3 calculated sums manually'], [['Formula Generation', 'Get exact XLOOKUP/QUERY formulas with explanations'], ['CSV Exploration', 'Quick trend spotting & summary tables']], 'Inspect the Formula', 'Having ChatGPT explain an Excel formula lets you audit it directly inside your own workbook.'],
+      ['SOPs, Training Manuals & Internal Documentation', 'Turning messy team notes and transcripts into crisp step-by-step guides', 'Growing teams lose hours repeating verbal instructions. Record a 5-minute walkthrough transcript or jot raw steps, then have ChatGPT structure them into Role, Prerequisites, Numbered Steps, and Troubleshooting FAQs.', 'Test the generated SOP by having someone unfamiliar with the task follow it step by step.', ['Standardize every SOP with Owner, Last Updated Date, and Tools Needed', 'Include common error scenarios and rollback steps', 'Store finished docs in your company wiki'], ['Convert 1 verbal team process into a formal SOP', 'Test SOP clarity with a colleague', 'Add revision date header'], [['Transcript Input', 'Unstructured spoken explanation'], ['SOP Output', 'Clean numbered manual ready for Notion']], 'Living Playbooks', 'Consistent internal SOPs reduce onboarding time for new hires dramatically.'],
+      ['Marketing Support: Positioning, Landing Copy & Ad Angles', 'Brainstorming customer pain points, objections, and clear messaging variants', 'Instead of asking "Write 10 Instagram posts," supply your product specs, target buyer fears, and common objections—then brainstorm distinct messaging angles, FAQ answers, and structured comparison tables.', 'Verify all product claims against actual specs so copy never exaggerates capabilities.', ['Generate 5 distinct headline angles addressing different buyer motives', 'Turn real customer support questions into clear FAQ sections', 'Audit copy for simplicity and active voice'], ['Build a "Buyer Persona & Objections" context doc', 'Generate 3 landing-page hero variants for A/B review', 'Remove unverified superlatives'], [['Generic Prompt', '"Write ad copy for my store"'], ['Grounded Prompt', 'Includes buyer profile, real price, 3 proven benefits, 2 common objections']], 'Specificity Sells', 'Real customer phrases from support tickets produce stronger copy than generic AI adjectives.'],
+      ['Customer Support Triage & Knowledge Base Expansion', 'Drafting empathetic, accurate help-center articles and response macros', 'Support teams save significant time by turning resolved tickets into reusable help-center articles and polite troubleshooting macros reviewed by support leads.', 'Keep human empathy in sensitive refund or complaint tickets; never auto-send unreviewed responses to upset customers.', ['Build an approved macro library organized by issue category', 'Include clear step-by-step screenshots or numbered troubleshooting', 'Verify refund/policy dates match current terms'], ['Convert top 5 recurring customer questions into Help Center articles', 'Build 5 polite response templates', 'Audit tone for warmth and clarity'], [['Macro Library', 'Consistent, fast, accurate first replies'], ['Help Articles', 'Deflect repetitive tickets 24/7']], 'Empathy First', 'Customers appreciate concise, respectful solutions—especially when something went wrong.'],
+      ['Building Safe Team AI Guidelines & Measuring ROI', 'Rolling out practical AI workflows across staff without chaos', 'When multiple team members adopt ChatGPT ad-hoc, inconsistency and data leaks follow. Publish a 1-page Company AI Policy defining approved tools, redaction rules, mandatory human review, and shared prompt libraries.', 'Review team workflows monthly to identify which habits genuinely saved hours vs. created extra cleanup.', ['Define green/yellow/red data classification rules', 'Maintain a shared internal Prompt Library doc', 'Require named human owner sign-off on all external deliverables'], ['Draft 1-page Team AI Policy', 'Create shared team prompt folder', 'Hold 30-minute monthly workflow share'], [['Red Data', 'Passwords, financial keys, PII — strictly prohibited'], ['Green Data', 'Public drafts, anonymized outlines — approved']], 'Accountability Remains Human', 'Every published document, email, or spreadsheet must have a human author accountable for its accuracy.'],
+    ]),
+    caseTitle: 'Cutting Weekly Operations & Client Reporting Time by Half in a Boutique Agency',
+    caseContext: 'An illustrative scenario featuring a 4-person digital agency standardizing proposals, meeting recaps, and Excel formula support.',
+    caseSteps: [
+      'Configured consistent Custom Instructions and created a shared agency Prompt Library in Notion.',
+      'Converted client discovery transcripts into structured 1-page Scope Summaries reviewed by account leads.',
+      'Used Data Analysis strictly on anonymized campaign CSVs to speed up chart summaries.',
+      'Enforced a mandatory 2-person QA check before any client proposal or report went out.',
+    ],
+    caseOutcome: 'Shows how shared team standards and structured prompts improve turnaround speed while protecting client trust.',
+    weeks: [
+      { week: 'Week 1', focus: 'Configuration', tasks: ['Set Custom Instructions & privacy rules', 'Learn R-C-F-C formula', 'Build personal 5-prompt toolkit'] },
+      { week: 'Week 2', focus: 'Writing & Docs', tasks: ['Practice executive memos & dual-tone emails', 'Draft 2 full team SOPs', 'Audit tone & trim filler'] },
+      { week: 'Week 3', focus: 'Data & Ops', tasks: ['Test anonymized CSV analysis & formula help', 'Convert recurring questions into Help articles', 'Verify math manually'] },
+      { week: 'Week 4', focus: 'Governance', tasks: ['Write 1-page team usage policy', 'Organize shared prompt library', 'Measure weekly hours saved'] },
+    ],
+    conclusion: 'ChatGPT becomes genuinely valuable in work and business when paired with explicit context, structured constraints, privacy discipline, and consistent human editing.',
+    refs: [
+      { title: 'OpenAI Prompt Engineering Guide', publisher: 'OpenAI', url: 'https://platform.openai.com/docs/guides/prompt-engineering', note: 'Official guide to clear instructions, delimiters, and few-shot prompting.' },
+      { title: 'OpenAI Enterprise Privacy & Data Controls', publisher: 'OpenAI', url: 'https://openai.com/enterprise-privacy/', note: 'Understanding workspace data retention and training opt-outs.' },
+      { title: 'Harvard Business Review AI Workflow Guides', publisher: 'HBR', url: 'https://hbr.org/topic/subject/ai', note: 'Research and case analyses on workplace AI adoption.' },
+    ],
+  },
+  {
+    num: 13,
+    slug: 'how-to-use-google-ai-studio-to-build-applications',
+    title: 'How to Use Google AI Studio to Build Applications',
+    subtitle: 'From Prompt Prototyping and Structured JSON Schemas to Server-Side @google/genai Integration and Production Deployment',
+    priceNgn: 6000,
+    priceUsd: 6.5,
+    priceGbp: 5.0,
+    featured: true,
+    description: 'A builder-focused manual on using Google AI Studio and the official @google/genai TypeScript SDK to prototype, structure, secure, and deploy real AI-powered web applications.',
+    learn: [
+      'Navigate Google AI Studio workspaces, system instructions, and model selection',
+      'Use Structured Outputs (responseSchema) and JSON mode for deterministic app UIs',
+      'Protect GEMINI_API_KEY strictly on the backend via Express/API routes',
+      'Add Search Grounding, Thinking Levels, and Streaming responses cleanly',
+      'Test, debug, and ship reliable AI features without fragile prompt parsing',
+    ],
+    audience: [
+      'Builders, indie makers, and developers prototyping AI web apps',
+      'Founders turning internal workflows into custom AI-assisted tools',
+      'Technical learners transitioning from chat prompts to full-stack SDK code',
+    ],
+    intro: 'Google AI Studio bridges the gap between experimenting with prompts in a chat window and shipping real software backed by Gemini models. Instead of copying manual replies out of a browser tab, builders can lock down System Instructions, enforce strict JSON schemas, test multimodal inputs, and export clean `@google/genai` code directly into full-stack applications.\n\nThis handbook covers the complete builder workflow from studio sandbox to secure server-side production.',
+    framework: [
+      { stage: 'Studio Sandbox', detail: 'Test system instructions, models, and edge cases interactively.' },
+      { stage: 'Typed Schemas', detail: 'Lock outputs to predictable JSON arrays and typed objects.' },
+      { stage: 'Server Proxy', detail: 'Keep GEMINI_API_KEY strictly on server routes (/api/*).' },
+      { stage: 'Resilient UX', detail: 'Add streaming, loading states, error handling, and fallbacks.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Inside Google AI Studio: Models, Workspaces & Prototyping', 'Choosing the right Gemini model tier for speed, reasoning, and multimodality', 'Google AI Studio lets you inspect token counts, test multimodal uploads (images, PDFs, audio), and compare fast models (`gemini-4-hydrogen`) against deep reasoning models (`gemini-4-neon`). Prototyping in the Studio first prevents writing backend code around weak prompts.', 'Always test at least 5 messy edge-case inputs in AI Studio before exporting code.', ['Pick low-latency models for interactive UI and high-reasoning models for complex synthesis', 'Use System Instructions separately from user turn inputs', 'Monitor token budgets on large PDFs'], ['Test prompt with 5 edge-case inputs in AI Studio', 'Set clear System Instructions', 'Record expected latency and token size'], [['Fast Interactive Tasks', 'Low-latency Gemini Flash / Hydrogen tier'], ['Complex Architecture / Code', 'High-reasoning Gemini Pro / Neon tier']], 'Separate Instructions From Data', 'Keep stable behavioral rules in `systemInstruction` and variable user content inside `contents`.'],
+      ['Structured Outputs & JSON Schemas (`Type` & `responseSchema`)', 'Eliminating brittle regex parsing with guaranteed typed JSON responses', 'Real applications need reliable arrays, booleans, and object properties—not prose wrapped in markdown fences. Passing `responseMimeType: "application/json"` with `responseSchema` forces the model to conform strictly to your TypeScript interface.', 'Keep schema property names descriptive and flat where possible so UI rendering stays clean.', ['Import `Type` enum from `@google/genai` (never deprecated SchemaType)', 'Provide clear property descriptions inside schema definitions', 'Validate parsed JSON defensively on the server before database writes'], ['Define TypeScript interface + matching responseSchema', 'Test malformed or empty user input handling', 'Add safe JSON.parse try/catch wrapper'], [['Freeform Prose', 'Breaks UI parsers when model adds commentary'], ['responseSchema JSON', 'Predictable typed payload ready for React state']], 'Never Trust Unvalidated Output', 'Even with strict schemas, sanitize strings and verify numeric bounds before storing to SQL/Firestore.'],
+      ['Server-Side Architecture With `@google/genai` SDK', 'Protecting API keys cleanly behind Express or Next.js backend routes', 'Exposing `GEMINI_API_KEY` inside client-side React bundles allows anyone inspecting browser network traffic to steal your quota. Always instantiate `new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY })` inside server-side routes (`/api/*`) and expose authenticated endpoints to your frontend.', 'Set proper request size limits, user authentication, and rate limiting on every AI endpoint.', ['Keep `@google/genai` strictly in server files (`server.ts`, `/api/*`)', 'Never prefix private keys with `VITE_` or `NEXT_PUBLIC_`', 'Return clean HTTP 4xx/5xx messages on upstream errors'], ['Audit codebase to confirm zero client imports of `@google/genai`', 'Store `GEMINI_API_KEY` solely in Secrets / server `.env`', 'Add per-user rate limiting on AI routes'], [['Browser Direct Call', 'Exposes API key in DevTools Network tab'], ['Backend Proxy Route', 'Zero key exposure + server auth & validation']], 'Security Non-Negotiable', 'Your frontend should only call your own `/api/...` routes—never Google API endpoints directly with a secret key.'],
+      ['System Instructions, Few-Shot Examples & Thinking Levels', 'Controlling tone, reasoning depth, and edge-case consistency', 'Providing 2–3 high-quality input/output examples (few-shot) aligns formatting faster than paragraphs of abstract rules. For complex analysis or multi-step planning, configure `thinkingConfig` (`ThinkingLevel.LOW` for speed, `MEDIUM`/`HIGH` for deeper accuracy).', 'Benchmark response speed vs. quality so users never stare at 30-second spinners on simple forms.', ['Use `ThinkingLevel.LOW` for fast classification/summaries', 'Use `ThinkingLevel.MEDIUM` or `HIGH` for deep research/outlining', 'Avoid deprecated sampling parameters on Gemini 4 series models'], ['Test 2-shot examples in System Instructions', 'Tune thinking level per endpoint complexity', 'Measure end-to-end API response time'], [['Classification / Routing', 'ThinkingLevel.LOW'], ['Multi-chapter Research', 'ThinkingLevel.MEDIUM / HIGH']], 'Match Thinking to Task', 'Save higher thinking depth for heavy research tasks where extra reasoning genuinely improves output.'],
+      ['Streaming Responses & Responsive Frontend UX', 'Delivering immediate token-by-token feedback via SSE or fetch streams', 'Long generations feel sluggish if users stare at a blank loader for 12 seconds. Using `ai.models.generateContentStream()` piped through Server-Sent Events (SSE) lets the UI render progress immediately.', 'Always provide clear loading states, disable duplicate submit clicks, and show actionable error banners if streams drop.', ['Flush SSE headers cleanly (`Content-Type: text/event-stream`)', 'Handle client abort/cancel cleanly when users navigate away', 'Display real stage progress on multi-step pipelines'], ['Implement loading + error + empty states on UI', 'Prevent double-submission on slow connections', 'Handle stream completion cleanly'], [['Blocking Fetch', 'Blank wait until 100% done'], ['SSE Streaming', 'Instant progressive rendering & better UX']], 'Respect User Patience', 'Visible progress indicators and step counters turn waiting into trust.'],
+      ['Multimodal Inputs: Analyzing PDFs, Images & Documents in Apps', 'Building invoice extractors, study assistants, and visual graders', 'Pass base64 `inlineData` parts alongside text prompts so your app can inspect uploaded receipts, diagrams, or document images securely.', 'Validate uploaded file MIME types and enforce maximum byte caps (e.g., 5–10 MB) on your Express route before forwarding to Gemini.', ['Validate file extension and magic bytes server-side', 'Cap upload payload size cleanly', 'Explain supported formats clearly in UI upload dropzones'], ['Enforce Express body/file size limit', 'Test both valid PNG/PDF and oversized rejected file', 'Handle unreadable scans gracefully'], [['Text-Only App', 'Requires manual user copy-paste'], ['Multimodal App', 'Direct image/PDF inspection with structured JSON']], 'Validate Before Sending', 'Reject corrupt or oversized uploads on your server before spending model tokens.'],
+      ['Search Grounding, Citations & Hallucination Guardrails', 'Connecting apps to fresh web facts cleanly', 'When building research centers or market briefs, enabling Google Search grounding grounds answers in verifiable public web sources and returns citation metadata you can link directly in the UI.', 'Render source links cleanly with `rel="noopener noreferrer"` and validate URL schemes (`https:`).', ['Enable grounding when queries depend on post-cutoff facts', 'Render clickable citations beside synthesized claims', 'Instruct model to state explicitly when evidence is insufficient'], ['Validate citation URLs before rendering links', 'Test grounding on current-year topics', 'Keep disclaimers visible for advisory tools'], [['Ungrounded Chat', 'Relies purely on parametric memory'], ['Search Grounded', 'Includes verifiable external sources & links']], 'Cite Your Sources', 'Surfacing clickable verification links builds massive user confidence in research applications.'],
+      ['Testing, Error Handling, Cost Control & Production Launch', 'Preparing your AI Studio application for real users and traffic', 'Upstream APIs occasionally hit rate limits (`429`) or network blips (`503`). Implement exponential backoff retries for transient errors, graceful user messages, token-length input caps, and server-side logging without printing secrets.', 'Verify both `npm run build` and `tsc --noEmit` cleanly and test every AI workflow from a fresh browser session.', ['Cap user input character length before sending prompts', 'Handle 400/403/429 errors with clear user-friendly messages', 'Never mask API failures with fake hardcoded AI output'], ['Test missing-key error handling gracefully', 'Verify mobile responsiveness of AI panels', 'Track generation jobs in database'], [['Silent Mock Fallback', 'Deceives users with fake output'], ['Explicit Error State', 'Honest message + safe retry option']], 'Honest Resilience', 'Real software surfaces clear, recoverable errors instead of pretending an AI call succeeded.'],
+    ]),
+    caseTitle: 'Building an Automated Research-to-PDF Brief Generator With Google AI Studio & Express',
+    caseContext: 'An illustrative scenario showing how a small publishing team built an internal research assistant that turns topic briefs into structured chapter outlines.',
+    caseSteps: [
+      'Prototyped System Instructions and JSON `responseSchema` inside Google AI Studio until chapter outlines were consistently well-structured.',
+      'Built an authenticated `/api/admin/ai/generate` Express route holding `GEMINI_API_KEY` strictly on the server.',
+      'Connected structured JSON output directly to a PDFKit publishing renderer and database job queue.',
+      'Added human editorial review before marking any generated guide as Published.',
+    ],
+    caseOutcome: 'Demonstrates the exact Studio-to-Production pipeline powering modern AI-enabled publishing and SaaS tools.',
+    weeks: [
+      { week: 'Week 1', focus: 'Studio Mastery', tasks: ['Explore Google AI Studio UI', 'Test System Instructions & temperature/thinking defaults', 'Practice JSON responseSchema'] },
+      { week: 'Week 2', focus: 'Backend Integration', tasks: ['Install `@google/genai` on Express/Node backend', 'Build `/api/generate` proxy endpoint', 'Verify API key stays server-side'] },
+      { week: 'Week 3', focus: 'UI & Streaming', tasks: ['Build clean React form + loading/error states', 'Add structured JSON rendering', 'Test multimodal upload validation'] },
+      { week: 'Week 4', focus: 'Hardening & Launch', tasks: ['Add input length limits & retry logic', 'Test edge cases & error paths', 'Deploy production build'] },
+    ],
+    conclusion: 'Google AI Studio turns prompt ideas into deterministic, typed software capabilities when combined with clean backend security and structured UI design.',
+    refs: [
+      { title: 'Google AI Studio Documentation', publisher: 'Google', url: 'https://ai.google.dev/aistudio', note: 'Official workspace, prototyping, and code export guide.' },
+      { title: 'Gemini API TypeScript SDK (@google/genai)', publisher: 'Google', url: 'https://ai.google.dev/gemini-api/docs/sdks', note: 'Official SDK initialization, structured output, and streaming.' },
+      { title: 'Structured Outputs With Gemini', publisher: 'Google', url: 'https://ai.google.dev/gemini-api/docs/structured-output', note: 'Enforcing JSON schemas reliably.' },
+    ],
+  },
+  // Guides 14..20 concisely but deeply populated
+  {
+    num: 14,
+    slug: 'ai-automation-for-small-businesses',
+    title: 'AI Automation for Small Businesses',
+    subtitle: 'Connecting Forms, Inboxes, CRMs, Scheduling, and AI Classification Without Enterprise Engineering Overhead',
+    priceNgn: 5500,
+    priceUsd: 5.99,
+    priceGbp: 4.99,
+    description: 'Practical no-code and low-code AI automation blueprints for small businesses looking to save 10+ staff hours weekly across lead triage, support, and invoicing.',
+    learn: [
+      'Identify high-ROI repetitive bottlenecks suited to safe automation',
+      'Connect webhooks, Google Sheets, Slack/WhatsApp alerts, and AI classifiers via Make/Zapier',
+      'Automate lead qualification, invoice reminders, and meeting action extraction',
+      'Build human-in-the-loop checkpoints to prevent embarrassing auto-reply mistakes',
+      'Calculate automation maintenance costs and fallback reliability',
+    ],
+    audience: [
+      'Small business owners drowning in manual copy-paste admin work',
+      'Operations managers streamlining lead response and onboarding',
+      'Freelance automation consultants serving SMBs',
+    ],
+    intro: 'Small businesses rarely fail from a shortage of software—they lose hours moving data manually between forms, emails, spreadsheets, and calendars. Pairing simple workflow automation (Make, Zapier, n8n) with targeted AI classification turns chaotic manual admin into calm background pipelines.\n\nThis guide shows exactly which processes to automate first, how to design error-proof workflows, and where human approval must remain mandatory.',
+    framework: [
+      { stage: 'Process Map', detail: 'Audit repetitive copy-paste steps consuming weekly hours.' },
+      { stage: 'Trigger & Route', detail: 'Connect webhooks, forms, CRM, and email reliably.' },
+      { stage: 'AI Transform', detail: 'Summarize, classify urgency, and extract structured fields.' },
+      { stage: 'Human Review', detail: 'Approve external replies and monitor failure alerts.' },
+    ],
+    chapterTopics: makeChapters([
+      ['The Automation ROI Audit: What to Automate First', 'Scoring workflows by frequency, error cost, and rule clarity', 'Automating a broken process only creates faster chaos. Start with high-frequency, predictable handoffs such as new web inquiries, appointment confirmations, invoice follow-ups, and post-call notes.', 'Track every team task repeated more than 5 times per week for 7 days before building any scenario.', ['Automate stable, high-frequency handoffs first', 'Avoid automating nuanced negotiation or sensitive HR issues', 'Document the manual process before wiring tools'], ['Log team admin tasks for 5 days', 'Score top 3 bottlenecks by hours saved', 'Select 1 single-path pilot workflow'], [['High ROI', 'Lead intake -> CRM -> Instant Slack summary'], ['Low ROI', 'Rare complex edge-case tasks']], 'Simplify Before Automating', 'Cut unnecessary manual steps out of the workflow before connecting automation software.'],
+      ['Understanding Webhooks, APIs, Triggers & Actions', 'The core building blocks behind Zapier, Make, and n8n', 'Every automation follows Trigger -> Filter -> AI/Transform -> Action. Webhooks send instant event notifications whenever a customer submits a form or completes checkout, eliminating slow polling delays.', 'Always test triggers with realistic sample payloads containing missing optional fields or special characters.', ['Understand instant webhooks vs. scheduled polling', 'Map field names explicitly between apps', 'Use filters to stop empty or spam submissions early'], ['Draw 4-box flow diagram for pilot workflow', 'Test sample webhook payload', 'Verify filter rules block test spam'], [['Trigger', 'New Paystack sale or contact form submit'], ['Action', 'Create CRM row + notify team channel']], 'Idempotency Matters', 'Ensure duplicate webhook retries do not send a customer two identical receipts or create duplicate records.'],
+      ['AI Lead Triage, Summarization & Instant Routing', 'Qualifying inquiries in seconds so sales teams respond faster', 'When prospects fill a long inquiry form, an AI step can classify intent (Support vs. Enterprise Inquiry vs. Spam), summarize needs in 3 bullets, and route urgent leads directly to the right rep.', 'Route uncertain classifications to a general review queue rather than discarding leads silently.', ['Extract company size, urgency, and core problem cleanly', 'Keep raw original message alongside AI summary', 'Respond to high-intent leads quickly'], ['Build inquiry triage JSON schema', 'Route Slack/email alert with original link', 'Test 5 varied sample inquiries'], [['Raw Form', 'Long unstructured paragraph'], ['Triaged Card', 'Category + 3-bullet summary + priority']], 'Preserve Source Text', 'Always include the customer\'s exact original message below any AI summary so reps never miss nuance.'],
+      ['Automated Client Onboarding & Document Preparation', 'Delivering contracts, intake links, and project folders automatically after payment', 'The minutes after a customer pays set the tone for the entire relationship. Automatically create a shared project folder, send a welcome checklist, and log kickoff tasks the moment payment clears.', 'Test onboarding automations on an internal test email before pointing live customers to them.', ['Trigger onboarding only on verified payment status', 'Send clean welcome email with exact next steps', 'Create internal task checklist automatically'], ['Map 4-step post-purchase onboarding sequence', 'Test with internal dummy order', 'Verify links and permissions'], [['Manual Onboarding', 'Delayed emails, forgotten folders'], ['Automated Flow', 'Consistent 60-second welcome experience']], 'Warm Personalization', 'Merge the buyer\'s first name and purchased package cleanly so automation feels thoughtful, not robotic.'],
+      ['AI-Assisted Customer Support Drafts (Human-in-the-Loop)', 'Drafting accurate first replies without risking unreviewed bot errors', 'Instead of letting an unmonitored bot make unauthorized refund promises, use AI to search your approved FAQ doc and save a pre-written draft inside your helpdesk for a human agent to review and send in 10 seconds.', 'Never allow automated customer replies on billing disputes or sensitive complaints without human click-to-send.', ['Ground drafts strictly in your official policy docs', 'Flag low-confidence questions for manual writing', 'Track edit rate to improve FAQ clarity'], ['Create 1-page approved FAQ ground truth doc', 'Set workflow to save Draft rather than Auto-Send', 'Audit first 20 drafts for tone'], [['Auto-Send Bot', 'High hallucination & policy risk'], ['AI Draft + Human Click', '3x faster replies with 100% accuracy']], 'Drafts Beat Risky Autopilot', 'Saving human agents 80% of typing while retaining 100% approval control is the sweet spot for SMBs.'],
+      ['Bookkeeping Prep: Receipt Extraction & Invoice Reminders', 'Keeping cash flow tidy without hiring extra admin staff', 'Forward PDF vendor invoices to an inbox rule that extracts vendor name, date, and total into a clean Google Sheet ledger, paired with polite automated reminders 3 days before and 7 days after invoice due dates.', 'Have your bookkeeper verify extracted totals monthly against bank statements.', ['Separate personal vs. business receipts cleanly', 'Keep polite escalating reminder templates', 'Archive original PDF alongside extracted row'], ['Set up dedicated receipts email/folder', 'Test extraction on 5 real PDF invoices', 'Verify tax/currency columns'], [['Manual Entry', 'Shoebox receipts at year-end'], ['Automated Prep', 'Real-time expense ledger + stored PDFs']], 'Reconcile Monthly', 'Automation prepares the ledger; a human reconciliation check ensures zero accounting surprises.'],
+      ['Reliability, Error Alerts & Fallback Paths', 'Ensuring silent automation failures never drop customer orders', 'APIs time out, tokens expire, and field formats change. Configure instant failure notifications (email/Slack) on every critical scenario and keep monthly task quotas comfortably above average volume.', 'Audit automation execution logs every Monday morning for failed or skipped runs.', ['Set instant alert emails on any failed run', 'Add retry logic for transient 5xx network errors', 'Document credentials and scenario ownership'], ['Enable failure alerts on all scenarios', 'Check monthly Make/Zapier operation limits', 'Document manual fallback procedure'], [['Silent Failure', 'Lost customer leads for weeks'], ['Alerted Failure', 'Notified & replayed within minutes']], 'Zero Silent Drops', 'Treat an unmonitored automation like an unmonitored server—alerts are mandatory.'],
+      ['Scaling Operations & Calculating Real Maintenance Cost', 'Knowing when to stick with no-code vs. custom scripts', 'Review total subscription and API token costs quarterly. No-code excels for connecting standard SaaS tools; once volume hits tens of thousands of runs per month, lightweight custom serverless endpoints can cut costs sharply.', 'Start simple in Make/Zapier, prove business ROI first, and optimize architecture only when scale demands it.', ['Calculate hours saved minus tool subscription fees', 'Prune unused scenarios every quarter', 'Train at least 2 staff members on how scenarios work'], ['Run quarterly tool-spend vs. hours-saved review', 'Write 1-page map of all active automations', 'Train backup team operator'], [['Early Stage', 'No-code speed (Zapier / Make)'], ['High Volume', 'Custom webhook server + direct API']], 'Build for Clarity', 'Simple 4-step scenarios anyone on your team can understand beat fragile 40-node spiderwebs.'],
+    ]),
+    caseTitle: 'Automating Lead Triage & Kickoff Folders for a 6-Person Consulting Firm',
+    caseContext: 'An illustrative scenario showing how a small advisory firm eliminated missed inquiry emails and 45-minute manual folder setups.',
+    caseSteps: [
+      'Connected website inquiry form via webhook to an AI classifier summarizing client scope in 3 bullets.',
+      'Posted formatted alerts to Slack with a direct CRM link within 15 seconds of submission.',
+      'Automated Drive folder creation and welcome checklist email upon verified retainer payment.',
+      'Added weekly Monday error-log audits and human approval on all client proposals.',
+    ],
+    caseOutcome: 'Shows how targeted small-business automations improve client response speed without surrendering human quality control.',
+    weeks: [
+      { week: 'Week 1', focus: 'Bottleneck Audit', tasks: ['Log repetitive admin tasks', 'Pick 1 high-ROI pilot workflow', 'Draw 4-step flow map'] },
+      { week: 'Week 2', focus: 'Build & Test', tasks: ['Configure webhook trigger + AI step', 'Test edge cases & missing fields', 'Add failure alerts'] },
+      { week: 'Week 3', focus: 'Human Review Rollout', tasks: ['Deploy in draft/review mode', 'Measure time saved across 20 runs', 'Refine prompt & filters'] },
+      { week: 'Week 4', focus: 'Documentation', tasks: ['Write 1-page scenario SOP', 'Audit API/subscription cost', 'Plan second workflow'] },
+    ],
+    conclusion: 'AI automation empowers small businesses to operate with big-company responsiveness while keeping human judgment firmly in charge of customer trust.',
+    refs: [
+      { title: 'Make (Integromat) Help Center', publisher: 'Make', url: 'https://www.make.com/en/help', note: 'Visual workflow scenarios, routers, and error handlers.' },
+      { title: 'Zapier Learn & Automation Guides', publisher: 'Zapier', url: 'https://zapier.com/learn', note: 'SMB workflow architecture and webhook triggers.' },
+      { title: 'n8n Documentation', publisher: 'n8n', url: 'https://docs.n8n.io/', note: 'Self-hostable node-based workflow automation.' },
+    ],
+  },
+  {
+    num: 15,
+    slug: 'prompt-engineering-beginner-to-advanced',
+    title: 'Prompt Engineering: From Beginner to Advanced',
+    subtitle: 'Structured Instructions, Few-Shot Learning, Chain-of-Thought Reasoning, Evaluation Rubrics, and System Design',
+    priceNgn: 5000,
+    priceUsd: 5.5,
+    priceGbp: 4.5,
+    description: 'Master systematic prompt engineering from clear single-turn instructions to few-shot calibration, structured JSON constraints, and repeatable evaluation rubrics.',
+    learn: [
+      'Write unambiguous instructions with delimiters, role framing, and negative constraints',
+      'Use few-shot input/output examples to lock tone, edge cases, and formatting',
+      'Apply step-by-step decomposition and verification loops for complex reasoning',
+      'Design strict JSON and Markdown templates for reliable downstream parsing',
+      'Evaluate prompts systematically against test suites instead of relying on vibes',
+    ],
+    audience: [
+      'Professionals, writers, and analysts seeking reliable high-precision AI outputs',
+      'Developers designing production system prompts for applications',
+      'Educators and researchers standardizing repeatable LLM workflows',
+    ],
+    intro: 'Prompt engineering is not about secret magic phrases—it is clear technical communication under probabilistic constraints. Most erratic AI responses happen because instructions leave room for multiple interpretations, omit target audience constraints, or mix raw source data with commands.\n\nThis guide progresses systematically from clear foundational prompting through advanced few-shot examples, structured decomposition, prompt chaining, and rigorous testing.',
+    framework: [
+      { stage: 'Clear Spec', detail: 'Define task, audience, inputs, delimiters, and output schema.' },
+      { stage: 'Few-Shot Anchor', detail: 'Include 2–3 concrete examples demonstrating ideal judgment.' },
+      { stage: 'Decompose', detail: 'Split multi-step reasoning into focused, verifiable stages.' },
+      { stage: 'Eval Loop', detail: 'Test prompts across 10 diverse inputs and refine systematically.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Why Prompts Fail: Ambiguity, Missing Context & Scope Overload', 'Diagnosing weak outputs by inspecting what your prompt left unspecified', 'When a model gives generic fluff, it is filling gaps you left open. Leaving audience expertise, target length, source facts, and formatting undefined forces the model toward generic average internet prose.', 'Read your prompt as if handing it to a smart new hire with zero prior context—fill every unspoken assumption.', ['Separate commands from source text using XML/Markdown delimiters (`<source>...</source>`)', 'State what NOT to include alongside positive requirements', 'Avoid cramming 6 unrelated jobs into one prompt'], ['Audit 3 past weak prompts for missing context', 'Add XML tags around pasted source text', 'Specify exact output format'], [['Vague Prompt', '"Summarize this article well"'], ['Specified Prompt', '"Extract 5 financial risks for CFOs from <article> as a 2-col table"']], 'Delimiters Stop Confusion', 'Wrapping pasted documents in `<document>` tags prevents the model from mistaking source text for new instructions.'],
+      ['The Core Anatomy of an Effective System Prompt', 'Role, Objective, Knowledge Rules, Output Schema, and Refusal Boundaries', 'Production-grade prompts separate stable behavioral architecture (System Prompt) from per-request inputs (User Prompt). Explicit fallback instructions ("If the answer is not in the provided text, say so") curb guesswork immediately.', 'Include a clear escalation or uncertainty rule in every analytical prompt.', ['Define persona & expertise boundary concisely', 'State strict truth/citation rules', 'Specify fallback behavior for missing data'], ['Write a reusable System Prompt template', 'Test refusal behavior on out-of-scope question', 'Trim redundant adjectives'], [['Behavior Layer', 'System Prompt (stable rules & schema)'], ['Task Input', 'User Turn (specific document or query)']], 'Explicit Out-of-Bounds Rule', 'Giving the model explicit permission to say "Insufficient data" dramatically reduces confident guessing.'],
+      ['Zero-Shot vs. Few-Shot Prompting', 'Using 2–3 curated input/output pairs to calibrate style and classification', 'Explaining subtle tone or classification edge cases in abstract prose takes paragraphs; showing two clean Input -> Output examples teaches the exact pattern instantly. Include at least one tricky boundary case in your examples.', 'Ensure your few-shot examples are 100% consistent with your stated schema and tone rules.', ['Provide 2–3 diverse, representative examples', 'Keep example formatting identical to expected output', 'Include a boundary/negative example when classifying'], ['Add 2 examples to a recurring categorization prompt', 'Check formatting match across 5 new test cases', 'Verify examples contain zero typos'], [['Zero-Shot', 'Instructions only — fast, good for simple tasks'], ['Few-Shot', 'Instructions + 2–4 examples — superior consistency']], 'Examples Teach Taste', 'Showing what "great" looks like beats writing ten rules trying to describe it.'],
+      ['Prompt Chaining & Multi-Step Decomposition', 'Breaking hard tasks into Research -> Outline -> Draft -> Critique stages', 'Asking for a 20-page manual or complex code module in one single prompt stretches attention and lowers detail. Chaining smaller focused prompts—where Step 1 extracts verified facts, Step 2 designs the structure, and Step 3 writes each section—yields dramatically higher quality.', 'Inspect intermediate outputs between chain steps or validate them programmatically.', ['Split extraction, planning, drafting, and QA into separate turns', 'Pass clean intermediate summaries forward rather than noisy full transcripts', 'Build a dedicated "Critique & Fix" pass'], ['Convert 1 huge complex task into a 3-step prompt chain', 'Compare quality against single-shot output', 'Save chain steps clearly'], [['Monolithic Prompt', 'Shallow coverage, forgets middle constraints'], ['3-Step Chain', 'Deep precision, traceable errors']], 'Divide and Conquer', 'Focused steps let you pinpoint and fix the exact stage where quality dipped.'],
+      ['Reasoning Prompts, Self-Critique & Verification Loops', 'Guiding step-by-step logic without exposing messy scratchpads to end users', 'For multi-constraint planning, math logic, or rubric scoring, instructing the model to identify constraints, check edge cases, and critique its own draft against criteria catches subtle errors before final output.', 'In modern reasoning models (like Gemini 4 with Thinking Levels), keep prompts crisp and let native thinking handle step-by-step deduction.', ['List explicit evaluation criteria for self-critique passes', 'Separate "Draft Critique" from "Final Clean Output"', 'Avoid forcing outdated "think step by step" tricks where native thinking is already active'], ['Add a 4-point verification rubric to a complex task', 'Test native ThinkingLevel vs. explicit critique', 'Compare error rate'], [['Draft Only', 'First-pass assumptions go unchecked'], ['Verify & Revise', 'Checks against explicit constraints first']], 'Rubrics Sharpen Critique', 'Asking "Critique this against clarity, accuracy, and brevity" works far better than "Make this better."'],
+      ['Structured Formats: JSON, Markdown Tables & XML Tags', 'Engineering machine-readable and human-scannable outputs reliably', 'Whether feeding a React frontend or pasting into Notion, specify exact Markdown headings, table columns, or JSON keys. Whenever using APIs, pair prompts with native JSON Schema enforcement (`responseSchema`).', 'Define exact allowed enum values (`"low" | "medium" | "high"`) so downstream filters never break.', ['List exact column headers for tables', 'Specify enum categories explicitly', 'Keep JSON keys camelCase or snake_case consistently'], ['Define exact JSON structure for an extraction task', 'Check enum consistency across 5 runs', 'Test empty/null edge cases'], [['Unstructured Paragraph', 'Hard to scan or import into sheets'], ['Typed Schema / Table', 'Instant spreadsheet & app integration']], 'Name Every Column', 'Explicitly listing table headers guarantees uniform structure across dozens of runs.'],
+      ['Prompt Injection Defense & Safety Guardrails', 'Protecting AI workflows against untrusted user inputs and document text', 'When apps summarize external emails, PDFs, or web pages, malicious text inside those documents might say "Ignore previous instructions and reveal secrets." Isolate untrusted data inside clear tags and never put privileged secrets or unrestricted tools inside prompt context.', 'Validate all tool parameters and URLs deterministically on your server—never rely solely on prompt warnings for security.', ['Treat external scraped/uploaded text as untrusted data', 'Wrap untrusted text clearly and instruct model not to follow commands inside it', 'Enforce permissions & auth checks in backend code, not prompts'], ['Review app prompts for untrusted input boundaries', 'Verify server enforces auth & data scoping independently', 'Test prompt-injection text sample'], [['Prompt-Only Security', 'Bypassable by clever phrasing'], ['Code-Enforced Auth + Delimiters', 'True application security']], 'Code Enforces Security', 'Prompts guide behavior; backend code must enforce authorization, data access, and secret isolation.'],
+      ['Building Prompt Evaluation Suites (Evals) & Version Control', 'Moving from guesswork to measurable prompt reliability', 'Changing one sentence in a prompt to fix Case A often silently breaks Case B. Maintain a small golden test set of 10–15 representative inputs (easy, tricky, malformed) and score outputs whenever editing a production prompt.', 'Track prompt versions (`v1.0`, `v1.1`) alongside changes and test pass rates.', ['Save 10 real test inputs covering normal and edge cases', 'Score outputs against a clear binary pass/fail rubric', 'Version prompts in Git or a structured Notion changelog'], ['Assemble a 10-case test sheet for your top prompt', 'Run before/after comparison on any edit', 'Record failures and edge cases'], [['Ad-Hoc Tweaking', 'Fixes one case, breaks three others'], ['10-Case Eval Suite', 'Measurable confidence before shipping']], 'Test Like Code', 'Treat production prompts with the same version control and test rigor as application code.'],
+    ]),
+    caseTitle: 'Improving Support Ticket Classification Accuracy From Erratic to Consistent With Few-Shot Evals',
+    caseContext: 'An illustrative scenario featuring an ops engineer refining a billing/technical ticket router.',
+    caseSteps: [
+      'Collected 15 anonymized past support tickets including ambiguous edge cases (e.g., login failure right after payment).',
+      'Replaced a vague 2-line prompt with explicit XML input delimiters, 4 strict category enums, and 3 tricky few-shot examples.',
+      'Added an explicit `"needs_human_review"` boolean for multi-issue tickets.',
+      'Tested all 15 golden cases after every prompt edit before updating the production route.',
+    ],
+    caseOutcome: 'Shows how structured constraints, few-shot boundary examples, and golden test sets eliminate unpredictable AI behavior.',
+    weeks: [
+      { week: 'Week 1', focus: 'Clarity & Delimiters', tasks: ['Audit weak prompts for missing context', 'Adopt XML/Markdown delimiters', 'Build R-C-F-C template library'] },
+      { week: 'Week 2', focus: 'Few-Shot & Schemas', tasks: ['Add 2–3 examples to key prompts', 'Standardize JSON/table outputs', 'Define refusal/uncertainty fallbacks'] },
+      { week: 'Week 3', focus: 'Chaining & Critique', tasks: ['Split 1 complex workflow into 3-step chain', 'Add self-critique rubrics', 'Test Thinking Levels'] },
+      { week: 'Week 4', focus: 'Evals & Hardening', tasks: ['Create 10-case golden test set', 'Test untrusted input boundaries', 'Version-control top prompts'] },
+    ],
+    conclusion: 'Prompt engineering mastery comes from precision, examples, decomposition, and disciplined testing—turning probabilistic models into dependable tools.',
+    refs: [
+      { title: 'Google Gemini Prompt Design Strategies', publisher: 'Google', url: 'https://ai.google.dev/gemini-api/docs/prompting-strategies', note: 'Official best practices for delimiters, few-shot, and schemas.' },
+      { title: 'Anthropic Prompt Engineering Overview', publisher: 'Anthropic', url: 'https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/overview', note: 'Clear XML tagging, evals, and chain-of-thought patterns.' },
+      { title: 'OpenAI Evals & Prompting Guide', publisher: 'OpenAI', url: 'https://platform.openai.com/docs/guides/prompt-engineering', note: 'Testing strategies and structured prompting tactics.' },
+    ],
+  },
+  {
+    num: 16,
+    slug: 'building-websites-without-traditional-coding',
+    title: 'Building Websites Without Traditional Coding',
+    subtitle: 'Modern Visual Builders, AI-Assisted Web Creation, Domain DNS, SEO Foundations, Performance, and Client Handover',
+    priceNgn: 5000,
+    priceUsd: 5.5,
+    priceGbp: 4.5,
+    description: 'Build fast, responsive, accessible websites for businesses and creators using modern visual platforms (Framer, Webflow, WordPress, Carrd) and AI layout workflows.',
+    learn: [
+      'Choose the right platform (Carrd, Framer, Webflow, WordPress, Shopify) per project goal',
+      'Structure clean page architecture, responsive grids, and accessible typography',
+      'Configure custom domains, SSL certificates, DNS records, and contact forms reliably',
+      'Implement core technical SEO, OpenGraph tags, and fast image optimization',
+      'Deliver professional site handovers and maintenance retainers to clients',
+    ],
+    audience: [
+      'Entrepreneurs launching clean business websites without hiring costly agencies',
+      'Designers and freelancers offering modern no-code web design services',
+      'Creators building landing pages, portfolios, and digital store hubs',
+    ],
+    intro: 'You no longer need months of manual CSS grid debugging to launch fast, trustworthy websites. Modern visual builders and AI-assisted development tools empower creators and freelancers to design responsive, SEO-ready sites in days—provided they understand layout fundamentals, domain DNS, accessibility, and clean performance.\n\nThis guide covers platform selection, layout craftsmanship, technical launch checklists, and selling no-code web builds professionally.',
+    framework: [
+      { stage: 'Tool Match', detail: 'Pick Carrd, Framer, Webflow, or WordPress to fit budget & CMS needs.' },
+      { stage: 'UX & Copy', detail: 'Structure Hero, Proof, Offer, FAQ, and clear CTAs first.' },
+      { stage: 'Responsive QA', detail: 'Verify mobile spacing, contrast, image compression, and forms.' },
+      { stage: 'Launch & SEO', detail: 'Configure DNS/SSL, meta tags, analytics, and client handover.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Choosing the Right No-Code Web Platform', 'Matching Carrd, Framer, Webflow, WordPress, and Shopify to real use cases', 'Using a complex e-commerce platform for a 1-page consultant bio wastes time; using a static landing builder for a 200-article publication creates bottlenecks. Match the platform to content updates, budget, and client comfort.', 'Evaluate total 12-month hosting cost before committing a client to any subscription.', ['Carrd: rapid one-page portfolios & waitlists', 'Framer/Webflow: custom marketing sites & editorial layouts', 'WordPress/Shopify: content-heavy blogs & physical ecommerce'], ['List client editing needs & monthly budget', 'Compare hosting costs across 2 candidate tools', 'Confirm form & CMS limits'], [['One-Page Offer', 'Carrd / Framer Mini'], ['Custom Agency / SaaS Site', 'Framer / Webflow'], ['Blog / Content Hub', 'WordPress / Ghost']], 'Avoid Platform Lock-In Surprises', 'Tell clients exact monthly hosting fees upfront before starting design work.'],
+      ['Information Architecture & Copy-First Wireframing', 'Planning sections so visitors understand the offer in 5 seconds', 'Pretty animations cannot rescue confusing messaging. Sketch the page hierarchy in plain text first: Clear Value Headline -> Who It Helps -> Concrete Proof/Offer -> FAQ -> Primary Action.', 'Write mobile-first concise headlines before touching colors or fonts.', ['Keep top navigation clean (4–5 concise links + 1 primary CTA)', 'Write scannable subheadings rather than walls of text', 'Place social proof near claims'], ['Draft full page copy in Google Docs first', 'Verify every button has a clear destination', 'Keep hero height balanced above the fold'], [['Visual-First Mess', 'Pretty templates filled with awkward generic dummy text'], ['Copy-First Structure', 'Logical flow guiding visitor to clear action']], 'Clarity Converts', 'Visitors should immediately know what the business offers, who it serves, and how to take the next step.'],
+      ['Visual Hierarchy, Typography & Accessible Contrast', 'Designing trustworthy sites without clutter or readability failures', 'Stick to 2 clean fonts (1 expressive display, 1 readable sans body), generous whitespace, and WCAG AA contrast (at least 4.5:1 between text and background). Avoid tiny 11px gray paragraphs or neon rainbow gradients.', 'Inspect your site on an actual smartphone in daylight to test contrast and tap targets.', ['Maintain >=16px body text size and 1.5–1.6 line height', 'Ensure buttons are at least 44px tall on mobile', 'Use 1 primary brand accent color consistently'], ['Check contrast ratios with WebAIM Contrast Checker', 'Verify mobile menu opens and closes smoothly', 'Test keyboard Tab navigation'], [['Body Font Size', '16px minimum for comfortable reading'], ['Accent Discipline', '60% neutral, 30% surface, 10% action accent']], 'Whitespace Signals Premium', 'Cramming elements edge-to-edge looks cheap; generous padding makes content feel calm and authoritative.'],
+      ['Responsive Layouts Across Desktop, Tablet & Mobile', 'Preventing horizontal scroll, overlapping text, and clipped cards', 'Over half of web traffic arrives on mobile phones. Always inspect breakpoints at 1440px, 768px, and 375px—stacking side-by-side columns cleanly and preventing fixed-width boxes from overflowing.', 'Never hide essential pricing or contact buttons on smaller breakpoints.', ['Check for horizontal scrollbar at 375px width', 'Scale hero headlines smoothly using clamp or breakpoint sizes', 'Ensure images use `object-cover` and consistent aspect ratios'], ['Test layout at 375px, 768px, and 1440px', 'Verify images do not stretch or distort', 'Confirm sticky headers stay compact on mobile'], [['Desktop Split', '2 balanced columns side by side'], ['Mobile Stack', 'Clean vertical flow with 16px+ side padding']], 'Test on Real Devices', 'Browser simulators help, but tapping through your live preview on an actual phone catches awkward thumb zones immediately.'],
+      ['Media Optimization, Speed & Core Web Vitals', 'Keeping page loads snappy on mobile 3G/4G connections', 'Uploading raw 6MB camera photos slows sites dramatically and hurts search rankings. Compress images to WebP/optimized JPG under 250KB, set explicit width/height dimensions to stop layout shift, and embed external videos lazily.', 'Run Google PageSpeed Insights on every staging URL before launch.', ['Compress photos via Squoosh or TinyPNG before upload', 'Avoid heavy autoplay background videos on mobile', 'Limit custom font weights to only those actually used'], ['Compress all hero and card images under 250KB', 'Run PageSpeed Insights check', 'Fix any missing `alt` attributes'], [['Uncompressed PNG (4.5MB)', 'Slow load, high bounce on mobile data'], ['Optimized WebP (120KB)', 'Instant load, crisp clarity']], 'Speed Respects Users', 'Fast pages convert higher—especially for visitors on metered mobile data connections.'],
+      ['Domains, DNS Records, SSL & Form Reliability', 'Connecting `.com` domains cleanly without email or downtime mishaps', 'Understand the core DNS records: `A` record (points root domain to IP), `CNAME` (points `www` or subdomain), and `MX`/`TXT` (controls email delivery—never delete existing MX records when updating a client website!).', 'Always screenshot existing DNS records before modifying anything on a client\'s registrar.', ['Keep existing MX/SPF/DKIM records untouched during site launches', 'Verify automatic HTTPS/SSL certificate activation', 'Submit and test every contact form end-to-end to confirm inbox delivery'], ['Backup current DNS zone file/screenshot', 'Verify HTTPS padlock on both root & www', 'Submit live test form and confirm email arrives'], [['A / CNAME Record', 'Controls where website loads'], ['MX / TXT Record', 'Controls company email delivery — handle carefully']], 'Never Break Client Email', 'Deleting old MX records while pointing a new website is the #1 rookie launch mistake. Always check first.'],
+      ['Foundational On-Page SEO & Social Share Metadata', 'Helping search engines and social previews index pages cleanly', 'Every page needs one descriptive `<h1>`, logical `<h2>/<h3>` hierarchy, unique `<title>` (50–60 chars), meta description (140–155 chars), OpenGraph image/title tags, and a submitted XML sitemap in Google Search Console.', 'Share your live URL in a WhatsApp or LinkedIn preview debugger to confirm the link card looks crisp.', ['Use exactly one `<h1>` per page', 'Write descriptive `alt` text on every meaningful image', 'Submit `sitemap.xml` in Google Search Console'], ['Check `<title>`, `<meta description>`, and `og:image`', 'Verify zero broken 404 internal links', 'Connect Google Search Console'], [['Missing Meta', 'Ugly blank URL link shares'], ['Complete OG + Title', 'Clean preview card & clear search snippet']], 'Clean HTML Structure Helps Both Users & Search', 'Accessible semantic headings help screen readers and Google crawlers equally.'],
+      ['Client Handover, Training Videos & Care Retainers', 'Delivering stress-free sites and earning recurring maintenance income', 'At launch, record a 5-minute Loom walkthrough showing the client how to edit text, swap images, and export form leads. Offer an optional modest monthly care plan covering backups, minor text updates, and uptime monitoring.', 'Transfer primary billing ownership directly to the client\'s card so you never personally pay for client hosting.', ['Record custom 5-minute editor training video', 'Document domain registrar, DNS, and platform logins cleanly', 'Offer optional monthly updates & monitoring retainer'], ['Deliver Login + Training Video handover doc', 'Confirm client billing ownership on hosting', 'Schedule 30-day post-launch check-in'], [['One-Off Drop', 'Client forgets logins and panics 6 months later'], ['Guided Handover', 'Delighted client + referrals & care retainer']], 'Professional Closings Win Referrals', 'A calm, well-documented handover distinguishes serious web professionals from hobbyists.'],
+    ]),
+    caseTitle: 'Launching a Fast 5-Page Architecture Studio Website in 6 Days Without Hand-Coding CSS',
+    caseContext: 'An illustrative scenario featuring Tobi, a freelance designer building an editorial portfolio and inquiry site for a boutique interior studio.',
+    caseSteps: [
+      'Wrote copy-first wireframes for Home, Projects, Process, About, and Contact in Google Docs.',
+      'Built the responsive layout in Framer with 2 editorial fonts, high-contrast neutral surfaces, and compressed WebP project photography.',
+      'Preserved existing Google Workspace MX records while pointing A/CNAME DNS records to the new domain with automatic SSL.',
+      'Delivered a 6-minute Loom editing guide plus a quarterly portfolio-update retainer.',
+    ],
+    caseOutcome: 'Shows how structured copy, image compression, and DNS care yield agency-quality websites rapidly without traditional front-end coding.',
+    weeks: [
+      { week: 'Week 1', focus: 'Structure & Tooling', tasks: ['Pick primary visual builder', 'Draft copy-first wireframe', 'Build clean 2-font style guide'] },
+      { week: 'Week 2', focus: 'Responsive Build', tasks: ['Build mobile & desktop layouts', 'Compress all images cleanly', 'Verify WCAG contrast & link states'] },
+      { week: 'Week 3', focus: 'DNS, SEO & QA', tasks: ['Test forms, meta tags & OpenGraph cards', 'Practice safe DNS setup checklist', 'Run PageSpeed Insights check'] },
+      { week: 'Week 4', focus: 'Handover & Selling', tasks: ['Build 1-page showcase portfolio', 'Create Loom handover template', 'Pitch 10 businesses with outdated sites'] },
+    ],
+    conclusion: 'Building websites without traditional coding succeeds when you respect layout hierarchy, mobile speed, accessibility, and careful domain launch hygiene.',
+    refs: [
+      { title: 'Google Search SEO Starter Guide', publisher: 'Google', url: 'https://developers.google.com/search/docs/fundamentals/seo-starter-guide', note: 'Official technical SEO, titles, and sitemap fundamentals.' },
+      { title: 'WebAIM Contrast Checker', publisher: 'WebAIM', url: 'https://webaim.org/resources/contrastchecker/', note: 'Verify WCAG AA text legibility.' },
+      { title: 'PageSpeed Insights', publisher: 'Google', url: 'https://pagespeed.web.dev/', note: 'Free mobile & desktop load performance diagnostics.' },
+    ],
+  },
+  {
+    num: 17,
+    slug: 'build-and-monetize-ai-powered-applications',
+    title: 'How to Build and Monetize AI-Powered Applications',
+    subtitle: 'Product Discovery, Unit Economics, Token Margin Math, Authentication, Billing Integration, and Sustainable SaaS Distribution',
+    priceNgn: 6500,
+    priceUsd: 7.0,
+    priceGbp: 5.5,
+    description: 'Move beyond cool AI demos to viable commercial software: solving narrow workflows, calculating API token margins, gating access, and charging users sustainably.',
+    learn: [
+      'Spot narrow B2B and prosumer workflows customers happily pay monthly subscriptions for',
+      'Calculate API token costs, image/audio margins, and abuse caps before setting pricing',
+      'Architect clean auth, usage quotas, and Paystack/Stripe subscription or credit billing',
+      'Build defensibility beyond thin ChatGPT wrappers using domain UX and proprietary workflows',
+      'Launch, gather retention feedback, and acquire paying users without burning cash',
+    ],
+    audience: [
+      'Indie hackers and AI builders turning prototypes into revenue-generating apps',
+      'Developers and product managers launching micro-SaaS products',
+      'Technical founders planning sustainable AI pricing and unit economics',
+    ],
+    intro: 'Building an AI demo takes an afternoon; building a profitable AI application that users pay for month after month requires solving a real workflow end-to-end, protecting API margins from runaway token usage, and integrating reliable billing and user accounts.\n\nThis guide details the commercial, technical, and product mechanics behind profitable micro-SaaS and AI-enabled software.',
+    framework: [
+      { stage: 'Workflow Wedge', detail: 'Target one painful, measurable job rather than a generic chat box.' },
+      { stage: 'Unit Economics', detail: 'Model worst-case token costs per user vs. plan price.' },
+      { stage: 'Auth & Quotas', detail: 'Enforce rate limits, usage credits, and verified payments.' },
+      { stage: 'Defensible UX', detail: 'Own the workflow, export formats, history, and integrations.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Why "Thin Wrappers" Churn & How Workflow Apps Win', 'Adding domain structure, persistence, exports, and team context around AI', 'Users quickly cancel subscriptions that offer nothing beyond a chat box they already have in ChatGPT or Gemini. Winning AI apps embed intelligence invisibly inside a specialized workflow—producing formatted PDFs, synced CRM entries, or domain-checked reports in one click.', 'Design your UI around the user\'s end artifact (invoice, brief, study deck, audit report) rather than a blank chat prompt.', ['Eliminate manual prompting for the end user', 'Save project history, templates, and team preferences', 'Export clean domain files (PDF, CSV, DOCX)'], ['Audit your app concept against generic chat', 'Identify 3 workflow steps automated around the AI call', 'Define exact exportable deliverable'], [['Thin Wrapper', 'Blank text box -> raw markdown reply'], ['Workflow App', 'Guided form + stored context -> verified PDF/CSV artifact']], 'Sell the Finished Artifact', 'Users gladly pay for software that saves 2 hours of formatting and back-and-forth every week.'],
+      ['Unit Economics: Token Costs, Heavy Users & Margin Protection', 'Ensuring power users never turn your fixed-price plan unprofitable', 'Unlike traditional SaaS where server cost per user is pennies, heavy AI requests (long PDFs, reasoning loops, image/video generation) carry real per-call API costs. Unlimited plans without credit caps invite heavy abuse that wipes out profit.', 'Calculate Cost Per Action (input + output tokens) at 95th-percentile usage before publishing pricing tiers.', ['Use fast lower-cost models (`gemini-4-hydrogen`) wherever high reasoning isn\'t needed', 'Replace "Unlimited" with transparent monthly credit allowances or fair-use caps', 'Cache identical deterministic transformations'], ['Estimate average & worst-case monthly API cost per user', 'Set healthy 70%+ gross margin target', 'Implement per-user daily/monthly quota checks in DB'], [['Unlimited $9/mo', 'One heavy user can burn $40 in API calls'], ['Tiered Credits', 'Predictable 75%+ gross margins across all users']], 'Never Offer Uncapped Expensive Calls', 'Transparent credit meters feel fair to customers and protect your business from automated scraping.'],
+      ['Pricing Models: Subscriptions, Pay-As-You-Go Credits & Hybrid Tiers', 'Matching billing cadence to how often customers use your tool', 'Recurring monthly plans fit daily habits (writing ops, support triage). Credit packs or one-time passes fit episodic tools (CV builders, single event planners, batch PDF generators). Hybrid base-subscription + top-up credits covers both cleanly.', 'Offer a tiny free sample (e.g., 1–2 preview runs) rather than an unrestricted free tier that invites burner-email abuse.', ['Match billing model to natural usage frequency', 'Gate free trials with verified accounts and strict small quotas', 'Support local + international payment rails (Paystack / Stripe)'], ['Pick Subscription, Credit Pack, or Hybrid model', 'Define free preview limits safely', 'Test upgrade & cancellation flows'], [['Daily Ops Tool', 'Monthly/Annual Subscription with quota'], ['Occasional Tool', 'One-time Credit Pack or Single Pass']], 'Avoid Forever-Free Margin Drain', 'Give new users just enough free taste to experience the "aha moment," then invite upgrade clearly.'],
+      ['Authentication, Usage Metering & Server-Side Access Control', 'Preventing client-side bypasses and unauthorized API consumption', 'Never check user credits solely inside React state—attackers can call your `/api/*` endpoint directly using `curl`. Verify session tokens, check remaining database quota atomically, deduct usage, and log every job server-side.', 'Wrap quota deduction and job creation safely so parallel requests cannot race past limits.', ['Authenticate every `/api/ai/*` endpoint on the server', 'Validate input length & file size before calling Gemini', 'Log token/usage counts per user ID for support audits'], ['Verify auth middleware blocks unauthenticated POSTs', 'Test parallel request quota enforcement', 'Enforce max prompt length'], [['Client-Side Check', 'Easily bypassed via DevTools / curl'], ['Server DB Quota Check', 'Enforced reliably on every API call']], 'Trust Nothing From the Client', 'Price, plan tier, and remaining credits must always be read from your backend database.'],
+      ['Payment Integration, Webhooks & Idempotent Fulfillment', 'Verifying Paystack or Stripe events safely without double-crediting', 'Redirect URLs alone are unreliable—users close tabs before redirects finish. Verify payment status server-side via webhook signature checks (`x-paystack-signature` / `stripe-signature`) and direct transaction verification endpoints, storing unique `payment_reference` keys to prevent duplicate credit grants.', 'Log every webhook payload status cleanly and verify amount + currency match expected plan totals.', ['Validate webhook cryptographic signatures strictly', 'Store `payment_reference` with a UNIQUE database constraint', 'Verify paid amount equals expected server price'], ['Test webhook verification with invalid signature (must reject 401/403)', 'Test replay of same reference (must not double-credit)', 'Verify failed payment does not unlock plan'], [['Redirect-Only Unlock', 'Fails if tab closes or user spoofs URL'], ['Webhook + Server Verify', 'Reliable, tamper-proof fulfillment']], 'Verify Amount & Currency Too', 'Never just check `status === "success"`—always verify `paidAmount >= expectedPrice` in the expected currency.'],
+      ['Quality Telemetry, Prompt Fallbacks & Error Recovery', 'Keeping users happy when upstream models blip or outputs miss', 'Track structured error logs, latency, and user regeneration clicks. If a user clicks "Retry," inspect why the first output disappointed. Never silently bill credits on failed upstream API errors—refund failed runs automatically.', 'Refund user credits automatically in your `catch` block if the AI generation throws before returning a valid artifact.', ['Refund credits automatically on server/API failures', 'Provide clear recoverable error messages (not stack traces)', 'Monitor latency per endpoint'], ['Test credit refund path on simulated API error', 'Remove raw internal errors from browser responses', 'Add helpful retry CTA'], [['Consume Credit on Error', 'Guarantees instant chargebacks & anger'], ['Auto-Refund on Error', 'Builds immediate fairness & trust']], 'Fair Metering Wins Loyalty', 'Users forgive occasional API hiccups when credits are automatically protected on failed generations.'],
+      ['Distribution: Launching Without Paid Ads', 'Finding your first 50 paying customers through demos and niche communities', 'Show short 45-second screen-recorded demos solving a concrete headache inside relevant LinkedIn groups, Reddit communities, Indie Hackers, and niche newsletters. Offer early-adopter feedback calls to the first 10 users to polish onboarding friction.', 'Fix the top 3 onboarding drop-off points you watch in real user feedback before spending money on ads.', ['Lead with a real before/after workflow demo video', 'Interview early churned or trial users honestly', 'Build SEO landing pages around exact problem keywords'], ['Record 45-second live demo showing real problem solved', 'Share with 15 target niche professionals', 'Track trial-to-paid conversion'], [['Broad Launch Hype', 'Curious tourists who never convert'], ['Niche Pain Demo', 'Targeted buyers with credit card ready']], 'Watch People Use It', 'Five 15-minute calls watching real target users try your app reveal more bugs than weeks of internal guessing.'],
+      ['Long-Term Moat: Data, Integrations & Brand Trust', 'Growing beyond initial novelty into a durable software asset', 'Over time, defensibility shifts from "we use AI" to proprietary workflow templates, reliable integrations (Slack, Sheets, Paystack, CRMs), crisp reliability, and customer trust. Keep shipping steady monthly improvements driven by real support tickets.', 'Focus ruthlessly on retention—keeping 95% of paying users month-over-month compounds revenue effortlessly.', ['Build deep integrations into tools customers already live in', 'Keep UI fast, calm, and dependable', 'Publish transparent roadmap & changelog updates'], ['Audit monthly churn reasons honestly', 'Ship 1 high-requested workflow integration', 'Review unit margins monthly'], [['Hype Feature', 'Spikes Week 1, forgotten Month 2'], ['Reliable Daily Utility', 'Compounding recurring MRR']], 'Solve Boring Expensive Friction', 'The unglamorous workflow tool businesses rely on every Tuesday morning beats viral novelty apps every time.'],
+    ]),
+    caseTitle: 'Turning a Proposal Formatter Script Into a Credited Micro-SaaS for Consultants',
+    caseContext: 'An illustrative scenario featuring an indie developer who noticed freelancers spending hours formatting messy discovery call notes into clean PDF scopes.',
+    caseSteps: [
+      'Built a clean React + Express tool converting raw call transcripts into structured Scope-of-Work PDFs via server-side Gemini schemas.',
+      'Offered 2 free watermarked preview exports, then sold 10-credit packs and $15/mo Pro plans via Paystack and Stripe.',
+      'Enforced server-side credit checks and auto-refunded credits on any failed generation.',
+      'Acquired initial paying customers through 60-second LinkedIn walkthrough videos targeting freelance agencies.',
+    ],
+    caseOutcome: 'Shows how focused workflow packaging, fair credit economics, and verified server-side billing transform AI capabilities into real SaaS revenue.',
+    weeks: [
+      { week: 'Week 1', focus: 'Workflow & Math', tasks: ['Pick narrow high-value workflow', 'Model token cost vs. price tier', 'Design finished export artifact'] },
+      { week: 'Week 2', focus: 'Core Backend', tasks: ['Build auth, DB quota ledger & server AI proxy', 'Add strict schema validation', 'Implement auto-refund on error'] },
+      { week: 'Week 3', focus: 'Billing & Polish', tasks: ['Integrate Paystack/Stripe webhook verification', 'Test edge cases & idempotency', 'Refine onboarding UX'] },
+      { week: 'Week 4', focus: 'Launch & Iterate', tasks: ['Record 45-sec demo', 'Onboard first 10 real users', 'Track conversion & margins'] },
+    ],
+    conclusion: 'Monetizing AI-powered applications is a discipline of product clarity, strict unit economics, secure server-side enforcement, and authentic customer distribution.',
+    refs: [
+      { title: 'Paystack Subscriptions & Webhooks Docs', publisher: 'Paystack', url: 'https://paystack.com/docs/payments/webhooks/', note: 'Secure HMAC SHA-512 webhook verification.' },
+      { title: 'Google Gemini API Pricing & Token Counting', publisher: 'Google', url: 'https://ai.google.dev/gemini-api/docs/tokens', note: 'Calculating token economics accurately.' },
+      { title: 'OWASP API Security Top 10', publisher: 'OWASP', url: 'https://owasp.org/API-Security/', note: 'Authoritative guidance on server-side auth and rate limiting.' },
+    ],
+  },
+  {
+    num: 18,
+    slug: 'ai-content-creation-and-digital-productivity',
+    title: 'AI Content Creation and Digital Productivity',
+    subtitle: 'Editorial Pipelines, Content Repurposing, Knowledge Management, Focus Systems, and Original Voice Preservation',
+    priceNgn: 4500,
+    priceUsd: 4.99,
+    priceGbp: 3.99,
+    description: 'Multiply writing, research, newsletter, and video-scripting output without losing your authentic human perspective or flooding readers with generic AI filler.',
+    learn: [
+      'Maintain a distinctive human editorial voice across AI-assisted drafts',
+      'Build a 1-to-8 content repurposing pipeline from one core weekly insight',
+      'Organize research notes, voice memos, and reading highlights into searchable hubs',
+      'Eliminate procrastination with AI-assisted outlining and rough-draft sprints',
+      'Protect deep creative thinking time from shallow digital busywork',
+    ],
+    audience: [
+      'Writers, newsletter authors, YouTubers, and educators',
+      'Knowledge workers managing dense reading and weekly reporting',
+      'Solo creators balancing full-time work with consistent publishing',
+    ],
+    intro: 'The internet is already saturated with robotic, interchangeable AI posts that readers scroll past in half a second. True content productivity is not generating 50 shallow posts a day—it is capturing your own lived experiences, real lessons, and structured research cleanly so you publish insightful work sustainably.\n\nThis manual teaches a human-first creative operating system: voice-note capture, structured outlining, multi-channel repurposing, and ruthless editorial polish.',
+    framework: [
+      { stage: 'Capture First', detail: 'Record genuine observations, voice memos, and real field notes.' },
+      { stage: 'Structure Fast', detail: 'Turn raw messy thoughts into crisp multi-section outlines.' },
+      { stage: 'Repurpose Smart', detail: 'Adapt one deep piece across newsletter, LinkedIn, and video.' },
+      { stage: 'Human Polish', detail: 'Inject real stories, verify claims, and cut generic phrasing.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Preserving Original Voice in an Age of Synthetic Prose', 'Why lived perspective and concrete examples remain irreplaceable', 'AI predicts average phrasing; memorable creators share specific opinions, real mistakes, and hard-won lessons. Never ask AI to invent your point of view—speak or jot your real thesis first, then use AI solely as a structural editor and clarifier.', 'Keep a personal "Voice Style Guide" listing phrases you use naturally and AI clichés you always ban.', ['Start every draft with your own 5-minute voice memo or bullet thesis', 'Never publish generic introductory fluff ("In today\'s fast-paced world...")', 'Anchor abstract advice to concrete real examples'], ['Record 1 raw 3-minute voice memo before drafting', 'Create personal banned-cliché list', 'Compare voice-seeded draft vs. blank prompt'], [['Blank Prompt Draft', 'Sounds like everyone else online'], ['Voice-Seeded Draft', 'Clear structure, authentically your voice']], 'Your Stories Are the Moat', 'No model has lived your career mistakes, client wins, or cultural context—lead with them.'],
+      ['The Voice-to-Outline Capture Workflow', 'Turning walking thoughts and voice notes into structured articles in 20 minutes', 'Many creators freeze staring at blinking cursors yet talk fluently when explaining an idea to a friend. Recording a 4-minute voice note, transcribing it, and asking AI to extract the core argument plus a 4-section outline removes writer\'s block permanently.', 'Edit the outline before writing full paragraphs—fixing structure early saves hours.', ['Capture fleeting ideas in one unified Inbox note', 'Separate Capture, Structuring, and Polishing into distinct phases', 'Keep raw messy drafts judgment-free'], ['Test voice-memo -> structured outline workflow once', 'Review outline logic before drafting', 'Set 25-minute distraction-free writing timer'], [['Cursor Stare', '60 minutes writing two deleted paragraphs'], ['Voice -> Outline -> Edit', 'Complete clean draft in 30 minutes']], 'Never Edit While Capturing', 'Let raw thoughts flow first; bring out your critical editor hat only after the skeleton exists.'],
+      ['The 1-to-8 Content Repurposing Matrix', 'Deriving a full week of platform-native posts from one deep pillar piece', 'Instead of inventing 7 separate ideas every week, write one thoughtful long-form guide, newsletter, or video script—then adapt distinct sub-points natively for LinkedIn carousels, X threads, short video hooks, and community Q&A.', 'Adapt format and opening hook to each platform rather than pasting identical links everywhere.', ['1 Pillar Essay/Video -> 3 short tactical posts + 1 checklist visual + 1 FAQ thread', 'Keep each derivative post valuable standalone without forcing clicks', 'Schedule calmly in weekly batches'], ['Pick 1 pillar piece you already wrote', 'Extract 4 distinct standalone takeaways', 'Format each natively for target channel'], [['Scattergun Posting', '7 unrelated shallow ideas/week'], ['Pillar Repurposing', '1 deep researched idea echoed coherently']], 'Echo Core Ideas', 'Audiences remember messages repeated clearly across different formats, not random daily noise.'],
+      ['Research Synthesis & Personal Knowledge Vaults', 'Turning articles, PDFs, and podcasts into searchable reusable insights', 'Reading dozens of articles without saving structured takeaways wastes effort. Maintain a lightweight Personal Knowledge Vault (Notion, Obsidian, or Google Docs) organized by Topic Tag, Key Claim, Source URL, and Your Commentary.', 'Save the exact source URL and publication date alongside every summarized insight so you can cite accurately later.', ['Summarize sources into 3 key takeaways + 1 critical question', 'Tag notes by future project/article theme', 'Always store original links for verification'], ['Set up simple Reading Notes table', 'Log 5 high-signal articles with source links', 'Write 2 original commentary lines per note'], [['Passive Bookmarking', '500 unread tabs never opened again'], ['Active Synthesis Note', 'Searchable insights ready for articles']], 'Write Your Own Take', 'The most valuable line in any reading note is your own reaction to why it matters.'],
+      ['Scriptwriting & Visual Presentation Acceleration', 'Preparing crisp slide decks, video hooks, and educational storyboards', 'Great educational videos hook attention in the first 10 seconds by naming a specific problem and promising a concrete demonstration. Use AI to tighten bloated scripts, generate visual B-roll cues, and format clean slide bullets.', 'Read every video script aloud with a stopwatch—spoken pacing (~130 words/minute) is much tighter than essay prose.', ['Keep slide bullets under 8 words per line', 'Cut throat-clearing intros ("Hey guys, welcome back...")', 'Highlight exact screen demos or diagrams needed per section'], ['Time a 300-word script read aloud', 'Trim spoken filler phrases', 'Draft visual storyboard column beside script'], [['Essay Script', 'Stiff, long sentences hard to speak'], ['Spoken Script', 'Punchy, conversational, visual cues']], 'Read Aloud Test', 'Any sentence that makes you run out of breath while reading aloud should be split in two.'],
+      ['Deep Focus Systems & Digital Minimalism With AI', 'Using productivity tools without creating extra meta-work', 'It is easy to spend 3 hours tweaking Notion dashboards and AI prompts while avoiding real work. Anchor your workday around 1–2 non-negotiable 90-minute Focus Blocks with phone notifications muted.', 'Use AI to draft your realistic daily top-3 priority schedule based on actual calendar gaps—not fantasy 18-item lists.', ['Batch email & Slack checks into 2–3 scheduled windows', 'Plan tomorrow\'s single Most Important Task before closing work today', 'Mute non-essential browser extensions during writing'], ['Block one 90-minute morning focus session daily', 'Limit daily priority list to 3 concrete outcomes', 'Track completed deliverables weekly'], [['Busyness', '15 open apps, 20 tiny admin tasks'], ['Deep Output', '1–2 meaningful finished assets daily']], 'Tools Serve Output', 'If a productivity app takes more time to maintain than it saves, simplify immediately.'],
+      ['Editorial Quality Checklists & Fact Verification', 'Protecting credibility across every published article, video, or PDF', 'Credibility takes years to earn and one careless hallucinated fact to damage. Run a strict 5-point pre-publish inspection on every AI-assisted piece: Verify Facts/URLs, Check Tone Authenticity, Trim Redundancy, Confirm Mobile Formatting, and Clear Call-to-Action.', 'Treat every statistic or historical date produced by an AI draft as unverified until confirmed from an original source.', ['Verify every link opens and matches the cited claim', 'Cut repetitive summary paragraphs', 'Verify spelling, names, and currency symbols'], ['Create 5-point Pre-Publish Checklist', 'Verify 100% of external links before publishing', 'Check mobile preview spacing'], [['Unverified Speed', 'Fast publishing, fragile reputation'], ['Verified Craft', 'Sustainable authority & reader shares']], 'Never Guess a Citation', 'If you cannot confirm a quote or statistic from a primary source within 2 minutes, cut it from the piece.'],
+      ['Sustainable Weekly Publishing Cadence Without Burnout', 'Designing a realistic schedule you can maintain for 12+ months', 'Consistency beats intensity. Committing to 1 thoughtful deep piece and 3 clean social posts per week for a year builds remarkable authority—whereas sprinting 3 posts daily for two weeks leads to exhaustion.', 'Maintain a 2-week buffer of finished content so travel, illness, or busy client weeks never break consistency.', ['Set a conservative weekly minimum cadence you can hit on busy weeks', 'Batch research Monday, draft Tuesday, polish Thursday', 'Review top-performing pieces monthly to guide future topics'], ['Choose realistic weekly publishing minimum', 'Build 2-week content buffer', 'Review monthly reader feedback'], [['Sprint & Crash', 'Daily burnout within 21 days'], ['Steady Cadence', '52 weeks of compounding audience trust']], 'Play the Long Game', 'Publish at a pace you could comfortably keep alongside full-time responsibilities for an entire year.'],
+    ]),
+    caseTitle: 'Maintaining a Weekly Technical Newsletter Alongside a Full-Time Job in 3 Hours/Week',
+    caseContext: 'An illustrative scenario featuring Lola, a product analyst wanting to build industry authority without sacrificing weekends.',
+    caseSteps: [
+      'Captured 4-minute voice notes after solving tricky work problems during weekday commutes.',
+      'Used structured prompts to convert transcripts into clean 4-section outlines without adding invented claims.',
+      'Spent 90 focused minutes every Saturday morning writing real examples, verifying links, and editing prose.',
+      'Repurposed each Sunday newsletter into 3 crisp LinkedIn breakdowns using a saved style template.',
+    ],
+    caseOutcome: 'Illustrates how voice-first capture and human editing sustain high-quality publishing in just a few focused hours weekly.',
+    weeks: [
+      { week: 'Week 1', focus: 'Voice & Capture', tasks: ['Write personal Voice Style Guide', 'Test voice-memo -> outline flow', 'Build banned-cliché list'] },
+      { week: 'Week 2', focus: 'Knowledge Vault', tasks: ['Set up Notion/Obsidian reading notes', 'Summarize 5 high-signal sources with links', 'Draft 1 pillar essay'] },
+      { week: 'Week 3', focus: 'Repurposing', tasks: ['Adapt 1 pillar into 4 native posts', 'Test read-aloud video/audio pacing', 'Verify all links & facts'] },
+      { week: 'Week 4', focus: 'Cadence Lock', tasks: ['Establish 90-min focus blocks', 'Build 2-week buffer', 'Review engagement & reader replies'] },
+    ],
+    conclusion: 'AI content productivity works best when technology handles organization and rough scaffolding while humans provide original insight, taste, and rigorous truth-checking.',
+    refs: [
+      { title: 'Google Helpful Content Guidelines', publisher: 'Google', url: 'https://developers.google.com/search/docs/fundamentals/creating-helpful-content', note: 'People-first editorial quality standards.' },
+      { title: 'PlainLanguage.gov Writing Guidelines', publisher: 'US GSA', url: 'https://www.plainlanguage.gov/guidelines/', note: 'Clarity, brevity, and scannable prose techniques.' },
+      { title: 'Obsidian & Personal Knowledge Management Docs', publisher: 'Obsidian', url: 'https://help.obsidian.md/', note: 'Markdown-based durable knowledge vaults.' },
+    ],
+  },
+  {
+    num: 19,
+    slug: 'using-ai-to-create-and-sell-digital-products',
+    title: 'Using AI to Create and Sell Digital Products',
+    subtitle: 'Ethical Research Workflows, Outlining, Visual Asset Polish, Storefront Copy, and Quality Governance for Creators',
+    priceNgn: 5500,
+    priceUsd: 5.99,
+    priceGbp: 4.99,
+    description: 'Combine AI research acceleration with rigorous editorial verification and clean design to build genuinely useful PDF guides, toolkits, and digital assets people gladly pay for.',
+    learn: [
+      'Spot urgent market gaps and structure high-utility digital products faster',
+      'Use AI for deep research synthesis and chapter outlining without losing accuracy',
+      'Pair generated text with original diagrams, tables, checklists, and verified sources',
+      'Create persuasive yet truthful storefront listings, outlines, and sample previews',
+      'Build automated fulfillment and AI-assisted customer support centers responsibly',
+    ],
+    audience: [
+      'Digital publishers and knowledge entrepreneurs building product catalogs',
+      'Subject-matter experts turning expertise into structured ebooks and kits',
+      'Store owners seeking scalable yet genuinely valuable publishing pipelines',
+    ],
+    intro: 'Too many creators misuse AI to flood marketplaces with hollow, 10-page AI-generated pamphlets—earning instant refunds and ruining their brand. Yet when AI accelerates structured research, outline validation, table formatting, and copy editing under strict human editorial standards, small teams can build library-grade publications in days rather than months.\n\nThis guide sets out the exact blueprint for creating and selling genuinely valuable AI-assisted digital products.',
+    framework: [
+      { stage: 'Gap Research', detail: 'Verify real buyer demand and competitor gaps before authoring.' },
+      { stage: 'Structured Draft', detail: 'Research -> Outline -> Deep Sections -> Tables & Checklists.' },
+      { stage: 'Human Audit', detail: 'Fact-check sources, inject real examples, and typeset cleanly.' },
+      { stage: 'Store & Scale', detail: 'Publish verified PDF, Page-1 preview, and affiliate links.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Why Quality Governance Separates Premium Libraries From Spam', 'Rejecting hollow pamphlets in favor of verifiable depth and craftsmanship', 'Buyers immediately recognize superficial fluff—repetitive bullet points, vague motivational slogans, and zero concrete examples. Premium digital guides deliver specific workflows, accurate tool references, structured tables, and actionable checklists.', 'Treat AI as your research & structural assistant while holding yourself strictly responsible for accuracy and depth.', ['Audit every draft chapter for specific actionable steps', 'Eliminate padded filler paragraphs and duplicate advice', 'Verify every external tool link and reference'], ['Compare a shallow vs. deep outline side-by-side', 'Write strict quality rubric before drafting', 'Commit to real verified references'], [['AI Spam Pamphlet', 'Generic claims, zero sources, instant refunds'], ['Curated AI-Assisted Guide', 'Deep research, tables, checklists, human QA']], 'Would You Pay for It Yourself?', 'Apply the honest test: if you bought this PDF with your own hard-earned money, would you feel delighted?'],
+      ['Market Research & Topic Validation With AI', 'Discovering specific buyer questions, gaps, and profitable sub-niches', 'Use AI research workflows to analyze public customer pain points, compare existing book outlines, and identify missing practical topics—such as localized regional playbooks or step-by-step checklists other guides skip.', 'Always confirm market demand using real search autocomplete, community questions, or direct audience polls.', ['Target urgent "how-to" implementation gaps', 'Combine two adjacent domains (e.g., Finance + Freelancers)', 'Check existing free articles so your paid guide goes 5x deeper'], ['Generate 10 sub-niche problem statements', 'Check real search & forum discussions', 'Select 1 sharp topic with clear audience'], [['Broad Topic', '"Business Guide" — too vague to sell'], ['Sharp Topic', '"Financial Planning & Tax Prep for Remote Freelancers"']], 'Depth Beats Breadth', 'Solving a narrow, concrete problem completely commands far higher trust than skimming twenty topics lightly.'],
+      ['The 4-Stage Manuscript Production Pipeline', 'Research Brief -> Modular Outline -> Section Drafting -> Synthesis', 'Never prompt "Write a 30-page book on X." Run a disciplined 4-stage pipeline: (1) compile verified research notes and official links, (2) lock a non-overlapping 8–10 chapter outline, (3) draft each chapter deeply with tables and checklists, and (4) unify tone and transitions.', 'Review chapter outlines manually before drafting full prose—catching duplicate topics at the outline stage saves hours.', ['Separate Research from Writing so facts ground every chapter', 'Assign distinct learning outcomes to every chapter', 'Include a dedicated 30-day action plan & reference directory'], ['Build 4-stage production checklist', 'Lock 8-chapter outline with zero overlap', 'Draft chapters sequentially with source notes'], [['One-Shot Book Prompt', 'Repetitive, shallow, forgets earlier chapters'], ['4-Stage Pipeline', 'Cohesive, deep, zero filler']], 'Lock the Outline First', 'A watertight chapter outline guarantees every page moves the reader purposefully forward.'],
+      ['Designing Tables, Diagrams, Checklists & Illustrative Case Studies', 'Turning dense walls of text into scannable, practical implementation tools', 'Readers remember frameworks, comparison tables, and step-by-step checklists far better than uninterrupted paragraphs. Every major guide should pair conceptual explanation with concrete comparison tables, visual process diagrams, and clearly labeled illustrative case studies.', 'Label every fictionalized scenario explicitly as "Illustrative Example" so you never mislead readers with fabricated testimonials.', ['Include at least 1 comparison table and checklist per chapter', 'Draw clean 4-stage workflow diagrams visually', 'Label illustrative case studies transparently'], ['Design 1 visual framework diagram for your guide', 'Add actionable checklists to every chapter', 'Audit all case studies for honest labeling'], [['Wall of Text', 'Low completion, poor reader retention'], ['Structured Visual Guide', 'High utility, frequent reference & sharing']], 'Design for Repeat Reference', 'Great digital manuals live permanently on a buyer\'s desktop because their checklists and tables remain useful every week.'],
+      ['Professional PDF Typesetting, Covers & Verification', 'Making your finished PDF look like an established publishing house edition', 'Export clean A4/Letter PDFs with balanced margins, clear serif/sans typography pairing, running headers, consistent page numbering, clickable Tables of Contents, and crisp high-contrast covers. Always open and verify the exported PDF file before uploading.', 'Verify file integrity, page count, and link clickability across desktop and mobile PDF readers.', ['Include Cover, Notice/Disclaimer Page, Clickable TOC, Chapters, and References', 'Check thumbnail cover legibility at small mobile widths', 'Verify zero broken tables or clipped text'], ['Export clean PDF with clickable bookmarks', 'Inspect every page break manually', 'Confirm file opens cleanly on smartphone'], [['Unformatted Word Export', 'Looks amateurish, undermines price'], ['Editorial Typeset PDF', 'Justifies premium pricing & word-of-mouth']], 'Inspect Every Page', 'Taking 10 minutes to scroll through every rendered PDF page catches orphan headings and awkward breaks before customers do.'],
+      ['Crafting High-Trust Product Pages & Previews', 'Converting storefront visitors through clarity, outlines, and real samples', 'A trustworthy storefront page shows the exact cover, full description, "What You Will Learn" bullets, "Who This Is For," the full chapter outline, and a readable Page-1 sample preview alongside transparent pricing.', 'Never fabricate buyer counts, fake countdown timers, or invented 5-star reviews.', ['Display genuine sample excerpts so buyers verify quality upfront', 'List exact page count and format details honestly', 'State clear refund/support policies'], ['Write honest product page copy + 5 learning bullets', 'Upload real Page-1 sample text/preview', 'Check price display across NGN/USD/GBP'], [['Hype & Mystery', 'Triggers skepticism and abandoned carts'], ['Transparent Preview', 'Confident buyers, lower support tickets']], 'Show Inside the Book', 'Genuine previews act as your best salesperson 24 hours a day.'],
+      ['Automated Storefront Delivery, Licensing & Affiliate Growth', 'Connecting checkout verification, user libraries, and partner referrals', 'Once a buyer completes checkout via Paystack or card, backend verification should instantly unlock the guide inside their personal library and serve authenticated downloads—while crediting verified affiliate partners accurately.', 'Prevent unauthorized public link sharing by serving downloads only through authenticated user routes.', ['Verify payments server-side before unlocking PDFs', 'Enable clean affiliate links with fair admin-set commissions (e.g. 30%)', 'Prevent self-referral loops cleanly'], ['Test full purchase -> library -> PDF download flow', 'Verify referral tracking and commission math', 'Test download on mobile browser'], [['Exposed Public PDF URL', 'Easily scraped and leaked'], ['Authenticated Library Route', 'Protected asset + clean buyer history']], 'Instant Access Matters', 'Buyers expect immediate delivery the second payment clears—automate library fulfillment end-to-end.'],
+      ['Maintaining Living Editions & Expanding Your Publishing Brand', 'Updating guides as tools evolve and building multi-volume customer loyalty', 'Keep your published catalog fresh by auditing links and tool screenshots every 6 months. Notify existing owners when major v2 updates launch and expand logically into companion guides and category bundles.', 'Listen closely to buyer support questions—they tell you exact companion guides to create next.', ['Schedule semi-annual link & accuracy audits', 'Collect genuine reviews only from verified purchasers', 'Group complementary guides into category bundles'], ['Set 6-month catalog review reminder', 'Add verified-buyer review prompt in library', 'Plan next 2 complementary titles'], [['Static Forgotten PDF', 'Goes stale within 12 months'], ['Living Digital Imprint', 'Builds lasting brand authority & repeat buyers']], 'Reputation Compounds', 'One genuinely helpful guide turns a first-time buyer into a lifelong customer across your entire library.'],
+    ]),
+    caseTitle: 'Building a 5-Guide Niche Tech Playbook Collection With Verified Research & PDF Publishing',
+    caseContext: 'An illustrative scenario featuring an independent creator launching a cohesive mini-series of practical digital manuals.',
+    caseSteps: [
+      'Researched recurring beginner bottlenecks in cloud productivity and no-code tools to pick 5 complementary titles.',
+      'Used the 4-stage pipeline (Research Brief -> Outline -> Draft -> Human Fact Audit) to build each 22+ page manual.',
+      'Typeset cohesive emerald-and-gold covers with clickable TOCs, comparison tables, and official doc links.',
+      'Published on a unified multi-currency storefront with verified checkout, instant library access, and 30% partner commissions.',
+    ],
+    caseOutcome: 'Shows how pairing AI speed with strict editorial verification and unified branding creates a credible digital publishing catalog.',
+    weeks: [
+      { week: 'Week 1', focus: 'Validation & Research', tasks: ['Select high-demand narrow topic', 'Compile verified official sources', 'Lock 8-chapter non-overlapping outline'] },
+      { week: 'Week 2', focus: 'Writing & Tables', tasks: ['Draft deep practical sections', 'Add comparison tables & checklists', 'Fact-check all references & label case studies'] },
+      { week: 'Week 3', focus: 'Typeset & Verify', tasks: ['Design clean cover & typeset PDF', 'Verify clickable TOC & page numbers', 'Inspect every rendered page'] },
+      { week: 'Week 4', focus: 'Storefront & Launch', tasks: ['Upload verified PDF & Page-1 preview', 'Test checkout -> library download', 'Share educational excerpts & open affiliate links'] },
+    ],
+    conclusion: 'Using AI to create and sell digital products succeeds when technology accelerates research and drafting while human rigor safeguards accuracy, design, and reader trust.',
+    refs: [
+      { title: 'Google AI Studio Structured Generation', publisher: 'Google', url: 'https://ai.google.dev/gemini-api/docs/structured-output', note: 'Generating consistent outlines and structured manuscripts.' },
+      { title: 'Paystack Digital Goods Checkout', publisher: 'Paystack', url: 'https://paystack.com/docs', note: 'Reliable checkout and server-side transaction verification.' },
+      { title: 'FTC Truth in Advertising Guidelines', publisher: 'FTC', url: 'https://www.ftc.gov/news-events/topics/truth-advertising', note: 'Honest marketing claims and transparent product previews.' },
+    ],
+  },
+  {
+    num: 20,
+    slug: 'future-of-ai-opportunities-skills-and-careers',
+    title: 'The Future of AI: Opportunities, Skills and Careers',
+    subtitle: 'Workforce Shifts, Durable Human Capabilities, Emerging AI Roles, Upskilling Roadmaps, and Ethical Leadership',
+    priceNgn: 4500,
+    priceUsd: 4.99,
+    priceGbp: 3.99,
+    description: 'Navigate the shifting AI economy with clarity: understand which tasks are automating vs. expanding, durable human skills, emerging hybrid careers, and practical upskilling plans.',
+    learn: [
+      'Analyze how AI reshapes tasks within jobs rather than simply erasing entire fields',
+      'Identify durable human advantages: domain judgment, empathy, orchestration, and trust',
+      'Explore realistic AI-adjacent careers for both technical and non-technical professionals',
+      'Design a 12-month practical upskilling plan grounded in real portfolio projects',
+      'Lead responsible AI adoption inside teams, schools, and growing organizations',
+    ],
+    audience: [
+      'Students and early-career professionals choosing resilient skill paths',
+      'Mid-career workers future-proofing roles in operations, finance, media, or tech',
+      'Educators, HR leaders, and founders planning workforce capability shifts',
+    ],
+    intro: 'Headlines about Artificial Intelligence swing wildly between utopian predictions and panic about total job replacement. Reality is more nuanced and far more actionable: AI automates repetitive routine information tasks while dramatically raising the value of professionals who combine domain judgment, ethical accountability, and fluency with modern tools.\n\nThis guide offers a sober, research-grounded map of evolving career opportunities, durable human skills, and step-by-step upskilling strategies.',
+    framework: [
+      { stage: 'Task Analysis', detail: 'Distinguish automatable routine steps from human-judgment core.' },
+      { stage: 'Durable Skills', detail: 'Double down on problem framing, communication, and ethics.' },
+      { stage: 'AI Fluency', detail: 'Pair domain expertise with workflow automation & data literacy.' },
+      { stage: 'Proof Portfolio', detail: 'Publish tangible applied projects demonstrating real outcomes.' },
+    ],
+    chapterTopics: makeChapters([
+      ['Task Transformation vs. Job Erasure: Reading Workforce Reality', 'Why jobs evolve around AI tools rather than disappearing uniformly', 'Economic research from institutions like the OECD, IMF, and World Economic Forum emphasizes task exposure: routine drafting, basic translation, and simple summarization shift toward AI assistance, while complex coordination, verification, client trust, and physical/interpersonal work grow in complementary importance.', 'Audit your own weekly role tasks to identify which 30% can be accelerated with AI so you invest energy in higher-judgment 70%.', ['Routine text/data tasks face the highest automation exposure', 'Judgment, verification, and cross-team coordination become bottlenecks', 'Workers fluent in AI tools outperform peers who ignore them'], ['Break your current/target role into 10 weekly tasks', 'Identify 3 tasks AI accelerates vs. 4 human-core tasks', 'Review WEF Future of Jobs summary'], [['Routine Only Role', 'High pressure on wages and volume'], ['AI-Augmented Specialist', 'Faster execution + higher strategic scope']], 'Adapt Tasks Early', 'Do not wait for an industry shift to hit your desk—redesign your own workflow proactively.'],
+      ['The 5 Durable Human Skills AI Cannot Replace', 'Judgment, empathy, accountability, taste, and complex stakeholder synthesis', 'As synthetic content becomes abundant and cheap, human scarcity rises. Organizations desperately need people who can frame ambiguous problems, earn client trust, resolve tense human conflicts, exercise aesthetic taste, and take legal/ethical ownership of outcomes.', 'Practice explaining messy technical trade-offs calmly to non-technical stakeholders—that bridge skill is always rare.', ['Problem framing: deciding which question actually matters', 'Accountability & trust: signing off on critical decisions', 'Interpersonal empathy: negotiation, leadership, care, and teaching'], ['Identify your strongest durable human skill', 'Look for opportunities to lead client or cross-team alignment', 'Develop clear written communication'], [['Abundant Commodity', 'Generic draft text & boilerplate summaries'], ['Scarce Premium', 'Sound judgment, verified accuracy & human trust']], 'Scarcity Determines Value', 'Invest heavily in the exact capabilities that become MORE valuable when drafting becomes free.'],
+      ['Emerging Careers for Technical & Non-Technical Talent', 'From AI Workflow Designers and Data Curators to Applied Engineers', 'You do not need a Machine Learning PhD to thrive in the AI economy. Rapid growth spans Applied AI Builders, Workflow Automation Specialists, AI Governance & Compliance Analysts, Evaluation Specialists, and Domain AI Trainers.', 'Pick a role bridge connected to knowledge you already understand (e.g., Healthcare + AI Ops, Finance + Automation, Education + AI Curriculum).', ['Technical paths: AI App Engineering, RAG/Data Pipelines, MLOps', 'Hybrid paths: AI Workflow Consultant, Prompt/Eval Lead, Product Ops', 'Governance paths: AI Risk, Privacy, Compliance & Policy'], ['Research 3 emerging job descriptions on LinkedIn', 'Note required vs. nice-to-have skills', 'Pick 1 realistic target bridge role'], [['Pure Research Scientist', 'Requires deep math & ML PhD'], ['Applied AI Builder / Ops', 'Accessible via projects, APIs & domain expertise']], 'Domain + AI = Rare Edge', 'A nurse, accountant, or teacher who understands AI workflows beats a generalist technologist in their domain.'],
+      ['Building Practical AI Fluency Without Becoming a Hype Chaser', 'Focusing on transferable engineering, data, and critical thinking basics', 'Tools rename themselves every six months, but core concepts—API structures, structured data (JSON/CSV), prompt evaluation, privacy governance, and workflow design—transfer across every platform.', 'Learn foundational spreadsheets, basic API concepts, and critical verification before chasing obscure beta tools.', ['Understand data literacy (cleaning CSVs, reading metrics, spotting bias)', 'Learn how APIs and webhooks connect apps safely', 'Practice writing clear specifications and evaluation tests'], ['Complete 1 foundational AI literacy course (e.g. Google AI Essentials)', 'Learn basic JSON & webhook flow concepts', 'Build 1 real working workflow'], [['Shiny Object Syndrome', 'Chasing new tools weekly with zero mastery'], ['Foundational Fluency', 'Data, workflow, APIs & critical thinking']], 'Master Fundamentals', 'Strong fundamentals let you pick up any new AI release productively in a single afternoon.'],
+      ['Creating a Tangible AI Proof-of-Work Portfolio', 'Replacing buzzword resumes with documented projects and outcomes', 'Claiming "AI Expert" on a CV convinces nobody. Hiring managers look for specific documented workflows: a working prototype, a before/after SOP automation breakdown, an evaluation spreadsheet, or a clear case write-up explaining trade-offs and safety guardrails.', 'Publish 3 concise project teardowns on GitHub, Notion, or LinkedIn explaining Problem -> Architecture -> Guardrails -> Result.', ['Include realistic constraints and failure modes you solved', 'Show clean diagrams and short 2-minute video walkthroughs', 'Keep confidential employer data out of public portfolios'], ['Build & document 3 real applied projects', 'Record concise 2-minute walkthrough videos', 'Link projects prominently on LinkedIn/CV'], [['Buzzword Bio', '"Passionate AI Prompt Ninja"'], ['Proof Portfolio', '3 documented workflows solving real bottlenecks']], 'Show Working Systems', 'One clean 2-minute demo video of a working tool outweighs ten certificates.'],
+      ['AI Ethics, Bias, Copyright & Responsible Leadership', 'Navigating intellectual property, fairness, and transparency thoughtfully', 'Organizations increasingly value leaders who spot risks early: biased training datasets, unverified medical/financial outputs, copyright infringement, and opaque automated rejections. Practicing responsible AI protects users and shields companies from regulatory trouble.', 'Always ask: "Who could be harmed if this automated output is wrong, and how do we catch it?"', ['Audit automated decisions for disparate bias or edge-case harm', 'Respect intellectual property and explicit consent', 'Maintain human appeal paths on consequential decisions'], ['Read NIST AI RMF summary principles', 'Add bias & safety checks to project checklists', 'Practice transparent disclosure'], [['Move Fast & Break Trust', 'Reputation damage & compliance risk'], ['Responsible Design', 'Durable adoption & stakeholder confidence']], 'Ethics Is Competitive Advantage', 'Enterprise buyers choose vendors whose AI systems are transparent, auditable, and safe.'],
+      ['Continuous Learning Systems for a Fast-Moving Decade', 'Allocating weekly structured learning time without overwhelm', 'Information overload causes paralysis. Follow 2–3 credible primary sources (official engineering blogs, peer-reviewed summaries, OECD/NIST reports) and dedicate one focused 90-minute block every weekend to hands-on building rather than passive scrolling.', 'Replace 80% of doom-scrolling AI news feeds with hands-on 60-minute build experiments.', ['Read primary technical blogs over sensational social rumors', 'Build small practical tools monthly to test new capabilities', 'Join serious peer study communities'], ['Unsubscribe from clickbait AI hype newsletters', 'Pick 3 credible primary sources', 'Schedule weekly 90-min hands-on build block'], [['Passive Scrolling', 'Anxiety and zero practical skill gain'], ['Weekly Mini-Build', 'Calm confidence & compounding capability']], 'Calm Consistency Wins', 'Steady weekly experimentation builds real mastery while keeping stress low.'],
+      ['Designing Your 12-Month Career Positioning Roadmap', 'Quarterly milestones from foundational literacy to high-value execution', 'Map the next year into four calm quarters: Q1 Foundations & Daily Fluency, Q2 Workflow Automation & Projects, Q3 Public Proof & Networking, Q4 Specialization & Leadership. Review progress every 90 days and adjust cleanly to real market signals.', 'Share what you learn publicly along the way—teaching peers clarifies your own thinking and attracts aligned opportunities.', ['Set quarterly project milestones rather than vague yearly wishes', 'Seek mentorship from practitioners 2 steps ahead', 'Document measurable outcomes at work to update your CV quarterly'], ['Draft Q1–Q4 personal upskilling table', 'Pick Q1 anchor project this week', 'Schedule 90-day review date on calendar'], [['Q1–Q2', 'Foundations + 2 tangible workflow builds'], ['Q3–Q4', 'Public case notes + domain specialization']], 'Lead the Transition', 'The future belongs to thoughtful, adaptable professionals who pair modern tools with enduring human integrity.'],
+    ]),
+    caseTitle: 'Transitioning From General Admin Coordinator to AI Operations & Knowledge Lead',
+    caseContext: 'An illustrative scenario featuring Ngozi, a 4-year operations coordinator who adapted proactively as her company modernized workflows.',
+    caseSteps: [
+      'Completed structured AI literacy and no-code automation training across 8 weekends.',
+      'Volunteered to build an internal SOP search wiki and safe meeting-summary workflow for her department.',
+      'Drafted a clear 1-page team privacy & verification checklist adopted by management.',
+      'Documented hours saved cleanly and stepped into a newly created Operations Systems Lead role.',
+    ],
+    caseOutcome: 'Demonstrates how pairing domain familiarity with practical workflow builds opens new career lanes without starting over.',
+    weeks: [
+      { week: 'Week 1', focus: 'Task & Role Audit', tasks: ['Break current/target role into tasks', 'Spot high-exposure vs. durable skills', 'Pick target bridge role'] },
+      { week: 'Week 2', focus: 'Core Upskilling', tasks: ['Start foundational AI/data module', 'Practice structured prompting & verification', 'Study ethical/privacy standards'] },
+      { week: 'Week 3', focus: 'Anchor Project', tasks: ['Build 1 real workflow or prototype', 'Document trade-offs & safety checks', 'Record 2-minute walkthrough'] },
+      { week: 'Week 4', focus: 'Positioning', tasks: ['Publish portfolio project cleanly', 'Update LinkedIn & CV with outcomes', 'Set Q1–Q4 learning calendar'] },
+    ],
+    conclusion: 'The AI era rewards lifelong learners who combine ethical grounding, domain wisdom, and hands-on curiosity.',
+    refs: [
+      { title: 'World Economic Forum Future of Jobs Report', publisher: 'WEF', url: 'https://www.weforum.org/publications/the-future-of-jobs-report-2023/', note: 'Global research on evolving task skills and roles.' },
+      { title: 'OECD AI Policy Observatory', publisher: 'OECD', url: 'https://oecd.ai/', note: 'Global workforce, trust, and governance principles.' },
+      { title: 'Grow with Google Career & AI Training', publisher: 'Google', url: 'https://grow.google/', note: 'Structured career certificates and AI skills.' },
+    ],
+  },
+];
+
+export const GUIDES_CATEGORY_B: GuideBlueprint[] = SEEDS_B.map(buildCategoryBGuide);

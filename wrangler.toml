@@ -1,0 +1,33 @@
+# SkillVault — Cloudflare Pages + Pages Functions + D1 + Firebase Configuration
+# Secrets (PAYSTACK_*_SECRET_KEY, ADMIN_PASSCODE, SESSION_SECRET, BACKUP_ENCRYPTION_KEY, GEMINI_API_KEY)
+# MUST be configured in Cloudflare Dashboard -> Pages -> Settings -> Environment Variables (encrypted Secrets)
+# or via `npx wrangler pages secret put <NAME>`. Never store secrets in this file.
+
+name = "skillvault"
+compatibility_date = "2025-11-01"
+compatibility_flags = ["nodejs_compat"]
+pages_build_output_dir = "dist"
+
+[vars]
+APP_URL = "https://skillvault.pages.dev"
+PAYSTACK_MODE = "test"
+FIREBASE_PROJECT_ID = "ageless-being-j4cnq"
+FIREBASE_STORAGE_BUCKET = "ageless-being-j4cnq.firebasestorage.app"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "skillvault-db"
+database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+migrations_dir = "cloudflare/d1"
+
+[env.preview.vars]
+APP_URL = "https://preview.skillvault.pages.dev"
+PAYSTACK_MODE = "test"
+FIREBASE_PROJECT_ID = "ageless-being-j4cnq"
+FIREBASE_STORAGE_BUCKET = "ageless-being-j4cnq.firebasestorage.app"
+
+[env.production.vars]
+APP_URL = "https://skillvault.pages.dev"
+PAYSTACK_MODE = "test"
+FIREBASE_PROJECT_ID = "ageless-being-j4cnq"
+FIREBASE_STORAGE_BUCKET = "ageless-being-j4cnq.firebasestorage.app"

@@ -1,0 +1,6 @@
+{
+  "name": "SkillVault",
+  "description": "SkillVault — No Knowledge Is a Waste. Premium digital knowledge marketplace offering deeply researched practical PDF guides across Make Money Online, AI & Technology, Business, Personal Finance, and Career Development.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

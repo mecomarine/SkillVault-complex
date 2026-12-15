@@ -1,0 +1,381 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'egbosionuanthonia@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserPublicProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'nickname', 'preferredCurrency', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'nickname', 'preferredCurrency', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 40 &&
+        data.preferredCurrency in ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'GHS', 'KES', 'ZAR'] &&
+        data.role in ['customer', 'affiliate', 'authorized_admin', 'super_admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'status', 'firebaseProvider', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'status', 'firebaseProvider', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.status in ['active', 'suspended'] &&
+        data.firebaseProvider is string && data.firebaseProvider.size() >= 1 && data.firebaseProvider.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['authorized_admin', 'super_admin'] &&
+        data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCatalogBook(data, bookId) {
+      return data.keys().hasAll([
+          'bookId', 'slug', 'title', 'author', 'categorySlug', 'categoryName',
+          'productFormat', 'priceNgn', 'isFree', 'publicationStatus',
+          'firebaseStoragePath', 'pdfSizeBytes', 'pdfPageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookId', 'slug', 'title', 'author', 'categorySlug', 'categoryName',
+          'productFormat', 'priceNgn', 'isFree', 'publicationStatus',
+          'firebaseStoragePath', 'pdfSizeBytes', 'pdfPageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.bookId is string && data.bookId == bookId && isValidId(data.bookId) &&
+        data.slug is string && isValidId(data.slug) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.author is string && data.author.size() >= 1 && data.author.size() <= 160 &&
+        data.categorySlug is string && data.categorySlug.size() >= 1 && data.categorySlug.size() <= 100 &&
+        data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 120 &&
+        data.productFormat in ['pdf_guide', 'digital_book', 'both'] &&
+        data.priceNgn is number && data.priceNgn >= 0 &&
+        data.isFree is bool &&
+        data.publicationStatus in ['published', 'draft'] &&
+        data.firebaseStoragePath is string && data.firebaseStoragePath.size() <= 320 &&
+        data.pdfSizeBytes is number && data.pdfSizeBytes >= 0 &&
+        data.pdfPageCount is number && data.pdfPageCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLibraryDocument(data, docId) {
+      return data.keys().hasAll([
+          'docUid', 'title', 'categorySlug', 'fileFormat', 'firebaseStoragePath',
+          'firebaseDownloadUrl', 'fileSizeBytes', 'sha256', 'publicationStatus',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'docUid', 'title', 'categorySlug', 'fileFormat', 'firebaseStoragePath',
+          'firebaseDownloadUrl', 'fileSizeBytes', 'sha256', 'publicationStatus',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.docUid is string && data.docUid == docId && isValidId(data.docUid) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.categorySlug is string && data.categorySlug.size() >= 1 && data.categorySlug.size() <= 100 &&
+        data.fileFormat in ['pdf', 'docx', 'txt', 'md', 'json'] &&
+        data.firebaseStoragePath is string && data.firebaseStoragePath.size() >= 1 && data.firebaseStoragePath.size() <= 320 &&
+        data.firebaseDownloadUrl is string && data.firebaseDownloadUrl.size() <= 1024 &&
+        data.fileSizeBytes is number && data.fileSizeBytes >= 0 &&
+        data.sha256 is string && data.sha256.size() <= 128 &&
+        data.publicationStatus in ['published', 'draft'] &&
+        data.createdByUid is string && isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserLibraryItem(data, userId, bookId) {
+      return data.keys().hasAll(['userId', 'bookId', 'slug', 'title', 'accessType', 'readingProgressPct', 'lastPage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'bookId', 'slug', 'title', 'accessType', 'readingProgressPct', 'lastPage', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && isValidId(data.userId) &&
+        data.bookId is string && data.bookId == bookId && isValidId(data.bookId) &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.accessType in ['saved', 'free', 'purchased', 'subscription'] &&
+        data.readingProgressPct is number && data.readingProgressPct >= 0 && data.readingProgressPct <= 100 &&
+        data.lastPage is number && data.lastPage >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderRecord(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'userId', 'productSlug', 'amount', 'currency',
+          'paymentProvider', 'paymentReference', 'paymentStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderNumber', 'userId', 'productSlug', 'amount', 'currency',
+          'paymentProvider', 'paymentReference', 'paymentStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 80 &&
+        data.userId is string && isValidId(data.userId) &&
+        data.productSlug is string && data.productSlug.size() >= 1 && data.productSlug.size() <= 128 &&
+        data.amount is number && data.amount >= 0 &&
+        data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 8 &&
+        data.paymentProvider in ['paystack'] &&
+        data.paymentReference is string && data.paymentReference.size() >= 4 && data.paymentReference.size() <= 128 &&
+        data.paymentStatus in ['pending', 'completed', 'failed', 'refunded'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBackupManifest(data, backupUid) {
+      return data.keys().hasAll([
+          'backupUid', 'backupType', 'fileCount', 'totalSizeBytes',
+          'checksumSha256', 'encrypted', 'sqliteIntegrity', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'backupUid', 'backupType', 'fileCount', 'totalSizeBytes',
+          'checksumSha256', 'encrypted', 'sqliteIntegrity', 'createdAt'
+        ]) &&
+        data.backupUid is string && data.backupUid == backupUid && isValidId(data.backupUid) &&
+        data.backupType in ['manual', 'scheduled'] &&
+        data.fileCount is number && data.fileCount >= 0 &&
+        data.totalSizeBytes is number && data.totalSizeBytes >= 0 &&
+        data.checksumSha256 is string && data.checksumSha256.size() >= 16 && data.checksumSha256.size() <= 128 &&
+        data.encrypted is bool &&
+        data.sqliteIntegrity is string && data.sqliteIntegrity.size() >= 2 && data.sqliteIntegrity.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Startup connectivity check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Users Split Collection (PII isolated to private subcollection)
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /public/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'profile' &&
+          isValidUserPublicProfile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().role == 'customer'));
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'profile' &&
+          isValidUserPublicProfile(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().role == existing().role &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'nickname', 'preferredCurrency', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().status == 'active'));
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          docId == 'info' &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().status == existing().status &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'firebaseProvider', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+
+      match /library/{bookId} {
+        allow get: if isValidId(userId) && isValidId(bookId) && (isOwner(userId) || isAdmin());
+        allow list: if (isSignedIn() && isOwner(userId) && resource.data.userId == request.auth.uid) || isAdmin();
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(bookId) &&
+          isValidUserLibraryItem(incoming(), userId, bookId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isAdmin() || (isOwner(userId) && incoming().accessType in ['saved', 'free']));
+        allow update: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(bookId) &&
+          isValidUserLibraryItem(incoming(), userId, bookId) &&
+          incoming().userId == existing().userId &&
+          incoming().bookId == existing().bookId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              incoming().accessType == existing().accessType &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['readingProgressPct', 'lastPage', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(bookId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // RBAC Admins Allowlist
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminMarker(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(userId) &&
+        isValidAdminMarker(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'grantedBy']);
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Catalog Books (Published public read; Admin-only writes)
+    match /catalogBooks/{bookId} {
+      allow get: if isValidId(bookId) && (resource.data.publicationStatus == 'published' || isAdmin());
+      allow list: if resource.data.publicationStatus == 'published' || isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(bookId) &&
+        isValidCatalogBook(incoming(), bookId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(bookId) &&
+        isValidCatalogBook(incoming(), bookId) &&
+        incoming().bookId == existing().bookId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    // Standalone Admin Library Documents
+    match /libraryDocuments/{docId} {
+      allow get: if isValidId(docId) && (isAdmin() || (isSignedIn() && resource.data.publicationStatus == 'published'));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.publicationStatus == 'published');
+      allow create: if isAdmin() &&
+        isValidId(docId) &&
+        isValidLibraryDocument(incoming(), docId) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(docId) &&
+        isValidLibraryDocument(incoming(), docId) &&
+        incoming().docUid == existing().docUid &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // Customer Order Records (Strict owner/admin access + terminal state locking)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrderRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().userId == request.auth.uid && incoming().paymentStatus == 'pending'));
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrderRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !(existing().paymentStatus in ['completed', 'refunded'] && incoming().paymentStatus == 'pending');
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Admin Backup Manifests
+    match /backupManifests/{backupUid} {
+      allow get: if isValidId(backupUid) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(backupUid) &&
+        isValidBackupManifest(incoming(), backupUid) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(backupUid) &&
+        isValidBackupManifest(incoming(), backupUid) &&
+        incoming().backupUid == existing().backupUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(backupUid);
+    }
+  }
+}

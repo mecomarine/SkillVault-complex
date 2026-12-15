@@ -1,0 +1,58 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        (
+          request.auth.token.email == 'egbosionuanthonia@gmail.com' ||
+          firestore.exists(/databases/ai-studio-skillvault-78bbc9a3-7f0d-4eb0-a192-1e8b73fbffdc/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // Default deny catch-all
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Book cover images (public read, admin-only write up to 10 MB images)
+    match /skillvault/covers/{fileName} {
+      allow read: if true;
+      allow write: if isVerifiedAdmin() &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+
+    // Primary PDF Books & Digital Reader JSON packages (authenticated read, admin-only write up to 50 MB)
+    match /skillvault/pdfs/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedAdmin() &&
+        request.resource.size <= 50 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf';
+    }
+
+    match /skillvault/digital/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedAdmin() &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType == 'application/json';
+    }
+
+    // Standalone Admin Document Library files (.pdf, .docx, .txt, .md, .json)
+    match /skillvault/documents/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isVerifiedAdmin() &&
+        request.resource.size <= 50 * 1024 * 1024;
+    }
+
+    // Admin Backup Archives (strictly admin-only)
+    match /skillvault/backups/{fileName} {
+      allow read, write: if isVerifiedAdmin();
+    }
+  }
+}

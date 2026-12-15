@@ -1,0 +1,15 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.wrangler/
+.dev.vars
+data/
+storage/
+storage_mirrors/
+cloudflare/d1/seed-export*.sql
+
