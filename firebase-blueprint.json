@@ -222,7 +222,7 @@
         },
         "fileFormat": {
           "type": "string",
-          "enum": ["pdf", "docx", "txt", "md", "json"]
+          "enum": ["pdf", "docx", "doc", "txt", "md", "json"]
         },
         "firebaseStoragePath": {
           "type": "string",

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { AdminDashboardView } from './components/AdminDashboardView.tsx';
 import { AffiliatePortalView } from './components/AffiliatePortalView.tsx';
@@ -12,7 +12,7 @@ import { MarketplaceView } from './components/MarketplaceView.tsx';
 import { ProductDetailView } from './components/ProductDetailView.tsx';
 import { SupportLegalView } from './components/SupportLegalView.tsx';
 import { auth } from './firebase.ts';
-import { apiRequest, downloadProtectedPdf, setMemoryUserToken } from './lib/api.ts';
+import { apiRequest, downloadProtectedPdf, loginWithFirebaseIdToken, setMemoryUserToken } from './lib/api.ts';
 import { normalizeCurrency } from './lib/currencies.ts';
 import { syncUserLibraryProgressToFirestore } from './lib/firebaseSync.ts';
 import type {
@@ -65,9 +65,13 @@ export default function App() {
   const [currency, setCurrency] = useState<CurrencyCode>('NGN');
   const [authReady, setAuthReady] = useState(false);
   const [globalNotice, setGlobalNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
+  const restoredFirebaseUidRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, () => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      if (!fbUser) {
+        restoredFirebaseUidRef.current = null;
+      }
       setAuthReady(true);
     });
     return () => unsub();
@@ -199,6 +203,24 @@ export default function App() {
     })();
   }, [loadBootstrap]);
 
+  useEffect(() => {
+    if (!authReady || loading || user) return;
+    const fbUser = auth.currentUser;
+    if (!fbUser || !fbUser.emailVerified) return;
+    if (restoredFirebaseUidRef.current === fbUser.uid) return;
+    restoredFirebaseUidRef.current = fbUser.uid;
+    (async () => {
+      try {
+        const idToken = await fbUser.getIdToken();
+        const res = await loginWithFirebaseIdToken(idToken, currency, true);
+        setMemoryUserToken(res.token);
+        await loadBootstrap();
+      } catch {
+        // Non-fatal if session restoration is rejected
+      }
+    })();
+  }, [authReady, loading, user, currency, loadBootstrap]);
+
   const handleChangeCurrency = async (code: CurrencyCode) => {
     setCurrency(code);
     if (user) {
@@ -259,12 +281,13 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    restoredFirebaseUidRef.current = null;
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
     } catch {
       // ignore
     }
-    signOut(auth).catch(() => {});
+    await signOut(auth).catch(() => {});
     setMemoryUserToken(null);
     setUser(null);
     setOwnedProductIds([]);

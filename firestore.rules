@@ -3,7 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Default deny catch-all
+    // Default deny catch-all (Master Safety Net)
     match /{document=**} {
       allow read, write: if false;
     }
@@ -44,8 +44,17 @@ service cloud.firestore {
         (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
     }
 
+    function isSuperAdmin() {
+      return isBootstrappedOwner() ||
+        (
+          isVerifiedUser() &&
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin'
+        );
+    }
+
     // -------------------------------------------------------------------------
-    // Validation Blueprints
+    // Validation Blueprints (Anti-Update-Gap Schema Enforcement)
     // -------------------------------------------------------------------------
     function isValidUserPublicProfile(data, userId) {
       return data.keys().hasAll(['uid', 'displayName', 'nickname', 'preferredCurrency', 'role', 'createdAt', 'updatedAt']) &&
@@ -178,6 +187,7 @@ service cloud.firestore {
           'checksumSha256', 'encrypted', 'sqliteIntegrity', 'createdAt'
         ]) &&
         data.backupUid is string && data.backupUid == backupUid && isValidId(data.backupUid) &&
+        data.backupUid.size() >= 4 && data.backupUid.size() <= 80 &&
         data.backupType in ['manual', 'scheduled'] &&
         data.fileCount is number && data.fileCount >= 0 &&
         data.totalSizeBytes is number && data.totalSizeBytes >= 0 &&
@@ -191,26 +201,26 @@ service cloud.firestore {
     // Collection Rules
     // -------------------------------------------------------------------------
 
-    // Startup connectivity check document
+    // Startup connectivity check document (single-doc ping only; no list or writes)
     match /test/connection {
       allow get: if true;
       allow list, write: if false;
     }
 
-    // Users Split Collection (PII isolated to private subcollection)
+    // Users Split Collection (PII isolated strictly to /private subcollection)
     match /users/{userId} {
       allow read, write: if false;
 
       match /public/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow list: if (isSignedIn() && isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
           docId == 'profile' &&
           isValidUserPublicProfile(incoming(), userId) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time &&
-          (isAdmin() || (isOwner(userId) && incoming().role == 'customer'));
+          (isSuperAdmin() || (isOwner(userId) && incoming().role == 'customer'));
         allow update: if isVerifiedUser() &&
           isValidId(userId) &&
           docId == 'profile' &&
@@ -219,19 +229,27 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            (
+              isSuperAdmin() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'nickname', 'preferredCurrency', 'role', 'updatedAt'])
+            ) ||
+            (
+              isAdmin() &&
+              incoming().role == existing().role &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'nickname', 'preferredCurrency', 'updatedAt'])
+            ) ||
             (
               isOwner(userId) &&
               incoming().role == existing().role &&
               incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'nickname', 'preferredCurrency', 'updatedAt'])
             )
           );
-        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+        allow delete: if isSuperAdmin() && isValidId(userId) && isValidId(docId);
       }
 
       match /private/{docId} {
         allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if (isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
+        allow list: if (isSignedIn() && isOwner(userId) && resource.data.uid == request.auth.uid) || isAdmin();
         allow create: if isVerifiedUser() &&
           isValidId(userId) &&
           docId == 'info' &&
@@ -247,14 +265,17 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            (
+              isAdmin() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'status', 'firebaseProvider', 'updatedAt'])
+            ) ||
             (
               isOwner(userId) &&
               incoming().status == existing().status &&
               incoming().diff(existing()).affectedKeys().hasOnly(['email', 'firebaseProvider', 'updatedAt'])
             )
           );
-        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+        allow delete: if isSuperAdmin() && isValidId(userId) && isValidId(docId);
       }
 
       match /library/{bookId} {
@@ -276,35 +297,41 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            isAdmin() ||
+            (
+              isAdmin() &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'title', 'accessType', 'readingProgressPct', 'lastPage', 'updatedAt'])
+            ) ||
             (
               isOwner(userId) &&
               incoming().accessType == existing().accessType &&
               incoming().diff(existing()).affectedKeys().hasOnly(['readingProgressPct', 'lastPage', 'updatedAt'])
             )
           );
-        allow delete: if isValidId(userId) && isValidId(bookId) && (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(bookId) && (
+          isAdmin() ||
+          (isVerifiedUser() && isOwner(userId) && existing().accessType in ['saved', 'free'])
+        );
       }
     }
 
-    // RBAC Admins Allowlist
+    // RBAC Admins Allowlist (Only super_admin can create/modify/revoke admin markers)
     match /admins/{userId} {
       allow get: if isValidId(userId) && isAdmin();
       allow list: if isAdmin();
-      allow create: if isAdmin() &&
+      allow create: if isSuperAdmin() &&
         isValidId(userId) &&
         isValidAdminMarker(incoming(), userId) &&
         incoming().createdAt == request.time;
-      allow update: if isAdmin() &&
+      allow update: if isSuperAdmin() &&
         isValidId(userId) &&
         isValidAdminMarker(incoming(), userId) &&
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'grantedBy']);
-      allow delete: if isAdmin() && isValidId(userId);
+      allow delete: if isSuperAdmin() && isValidId(userId);
     }
 
-    // Catalog Books (Published public read; Admin-only writes)
+    // Catalog Books (Published catalog metadata only; drafts & all writes strictly admin-only)
     match /catalogBooks/{bookId} {
       allow get: if isValidId(bookId) && (resource.data.publicationStatus == 'published' || isAdmin());
       allow list: if resource.data.publicationStatus == 'published' || isAdmin();
@@ -318,14 +345,19 @@ service cloud.firestore {
         isValidCatalogBook(incoming(), bookId) &&
         incoming().bookId == existing().bookId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'author', 'categorySlug', 'categoryName',
+          'productFormat', 'priceNgn', 'isFree', 'publicationStatus',
+          'firebaseStoragePath', 'pdfSizeBytes', 'pdfPageCount', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(bookId);
     }
 
-    // Standalone Admin Library Documents
+    // Standalone Admin Library Documents (Verified members for published docs; admins for all)
     match /libraryDocuments/{docId} {
-      allow get: if isValidId(docId) && (isAdmin() || (isSignedIn() && resource.data.publicationStatus == 'published'));
-      allow list: if isAdmin() || (isSignedIn() && resource.data.publicationStatus == 'published');
+      allow get: if isValidId(docId) && (isAdmin() || (isVerifiedUser() && resource.data.publicationStatus == 'published'));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.publicationStatus == 'published');
       allow create: if isAdmin() &&
         isValidId(docId) &&
         isValidLibraryDocument(incoming(), docId) &&
@@ -338,14 +370,18 @@ service cloud.firestore {
         incoming().docUid == existing().docUid &&
         incoming().createdByUid == existing().createdByUid &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'categorySlug', 'fileFormat', 'firebaseStoragePath',
+          'firebaseDownloadUrl', 'fileSizeBytes', 'sha256', 'publicationStatus', 'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(docId);
     }
 
-    // Customer Order Records (Strict owner/admin access + terminal state locking)
+    // Customer Purchase & Order Records (Strict owner/admin read; verified pending create; admin-only updates; terminal state lock)
     match /orders/{orderId} {
-      allow get: if isValidId(orderId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isValidId(orderId) && isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isVerifiedUser() &&
         isValidId(orderId) &&
         isValidOrderRecord(incoming()) &&
@@ -355,27 +391,39 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         isValidId(orderId) &&
         isValidOrderRecord(incoming()) &&
+        incoming().orderNumber == existing().orderNumber &&
         incoming().userId == existing().userId &&
+        incoming().productSlug == existing().productSlug &&
+        incoming().paymentProvider == existing().paymentProvider &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        !(existing().paymentStatus in ['completed', 'refunded'] && incoming().paymentStatus == 'pending');
-      allow delete: if isAdmin() && isValidId(orderId);
+        !(existing().paymentStatus in ['completed', 'refunded'] && incoming().paymentStatus == 'pending') &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'amount', 'currency', 'paymentReference', 'paymentStatus', 'updatedAt'
+        ]);
+      allow delete: if isSuperAdmin() && isValidId(orderId);
     }
 
-    // Admin Backup Manifests
+    // Admin Backup Manifests (Strictly admin-only)
     match /backupManifests/{backupUid} {
-      allow get: if isValidId(backupUid) && isAdmin();
+      allow get: if isValidId(backupUid) && backupUid.size() >= 4 && backupUid.size() <= 80 && isAdmin();
       allow list: if isAdmin();
       allow create: if isAdmin() &&
         isValidId(backupUid) &&
+        backupUid.size() >= 4 && backupUid.size() <= 80 &&
         isValidBackupManifest(incoming(), backupUid) &&
         incoming().createdAt == request.time;
       allow update: if isAdmin() &&
         isValidId(backupUid) &&
+        backupUid.size() >= 4 && backupUid.size() <= 80 &&
         isValidBackupManifest(incoming(), backupUid) &&
         incoming().backupUid == existing().backupUid &&
-        incoming().createdAt == existing().createdAt;
-      allow delete: if isAdmin() && isValidId(backupUid);
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'backupType', 'fileCount', 'totalSizeBytes',
+          'checksumSha256', 'encrypted', 'sqliteIntegrity'
+        ]);
+      allow delete: if isSuperAdmin() && isValidId(backupUid);
     }
   }
 }

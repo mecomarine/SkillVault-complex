@@ -50,9 +50,11 @@ async function fetchFromFirebaseStorage(
   }
   const bucket = String(env.FIREBASE_STORAGE_BUCKET || 'ageless-being-j4cnq.firebasestorage.app').trim();
   if (!bucket) return null;
+  const seen = new Set<string>();
   for (const rawKey of candidatePaths) {
     const cleanKey = String(rawKey || '').replace(/^\/+/, '');
-    if (!cleanKey) continue;
+    if (!cleanKey || seen.has(cleanKey)) continue;
+    seen.add(cleanKey);
     const url = `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(cleanKey)}?alt=media`;
     const res = await fetch(url);
     if (res.ok && res.body) return res;
@@ -241,16 +243,22 @@ async function setSetting(env: Env, key: string, value: string): Promise<void> {
     .run();
 }
 
+function isAdminRole(role?: string | null): boolean {
+  return role === 'admin' || role === 'super_admin' || role === 'authorized_admin';
+}
+
+function isSuperAdminRole(role?: string | null): boolean {
+  return role === 'admin' || role === 'super_admin';
+}
+
 async function resolveSessionUser(request: Request, env: Env, adminMode = false) {
   const cookies = parseCookies(request.headers.get('Cookie'));
   const auth = request.headers.get('Authorization');
+  const bearer = auth && auth.startsWith('Bearer ') ? auth.slice(7).trim() : null;
   const adminHdr = request.headers.get('X-Admin-Token');
   const token = adminMode
-    ? adminHdr || cookies['sv_admin_session'] || null
-    : (auth && auth.startsWith('Bearer ') ? auth.slice(7).trim() : null) ||
-      cookies['sv_session'] ||
-      cookies['sv_admin_session'] ||
-      null;
+    ? adminHdr || cookies['sv_admin_session'] || bearer || cookies['sv_session'] || null
+    : bearer || cookies['sv_session'] || cookies['sv_admin_session'] || null;
   if (!token) return null;
 
   const row = await env.DB.prepare(`
@@ -269,13 +277,14 @@ async function resolveSessionUser(request: Request, env: Env, adminMode = false)
     return null;
   }
   if (row.status === 'suspended') return null;
-  if (adminMode && row.role !== 'admin' && row.session_role !== 'admin') return null;
+  if (adminMode && !isAdminRole(row.role) && !isAdminRole(row.session_role)) return null;
   return {
     id: row.id,
     name: row.name,
     nickname: row.nickname || String(row.name || '').split(' ')[0],
     email: row.email,
     role: row.role,
+    session_role: row.session_role,
     status: row.status,
     preferred_currency: normalizeCurrency(row.preferred_currency),
     email_verified: Boolean(row.email_verified),
@@ -284,13 +293,6 @@ async function resolveSessionUser(request: Request, env: Env, adminMode = false)
 }
 
 async function getPaystackConfig(env: Env) {
-  const modeSetting =
-    ((await getSetting(env, 'paystack_mode', env.PAYSTACK_MODE || 'test')) || 'test').toLowerCase() === 'live'
-      ? 'live'
-      : 'test';
-  const liveConfirmed = (await getSetting(env, 'paystack_live_confirmed', '0')) === '1';
-  const effectiveMode: 'test' | 'live' = modeSetting === 'live' && liveConfirmed ? 'live' : 'test';
-
   const fallbackSec = env.PAYSTACK_SECRET_KEY?.trim() || '';
   const fallbackPub = env.PAYSTACK_PUBLIC_KEY?.trim() || '';
   const testSec = env.PAYSTACK_TEST_SECRET_KEY?.trim() || (fallbackSec.startsWith('sk_test_') ? fallbackSec : '');
@@ -298,18 +300,38 @@ async function getPaystackConfig(env: Env) {
   const liveSec = env.PAYSTACK_LIVE_SECRET_KEY?.trim() || (fallbackSec.startsWith('sk_live_') ? fallbackSec : '');
   const livePub = env.PAYSTACK_LIVE_PUBLIC_KEY?.trim() || (fallbackPub.startsWith('pk_live_') ? fallbackPub : '');
 
-  const secretKey = effectiveMode === 'live' ? liveSec : testSec;
-  const publicKey = effectiveMode === 'live' ? livePub : testPub;
+  const envSuggestsLive =
+    (env.PAYSTACK_MODE || '').trim().toLowerCase() === 'live' ||
+    fallbackSec.startsWith('sk_live_') ||
+    fallbackPub.startsWith('pk_live_');
+
+  const hasLive = Boolean(liveSec && livePub);
+  const hasTest = Boolean(testSec && testPub);
+
+  const modeSettingRaw = await getSetting(env, 'paystack_mode', envSuggestsLive ? 'live' : 'test');
+  const modeSetting = String(modeSettingRaw || '').toLowerCase() === 'live' ? 'live' : 'test';
+  const liveConfirmed = (await getSetting(env, 'paystack_live_confirmed', envSuggestsLive ? '1' : '0')) === '1';
+
+  let effectiveMode: 'test' | 'live' = 'test';
+  if (hasLive && (!hasTest || envSuggestsLive || (modeSetting === 'live' && liveConfirmed))) {
+    effectiveMode = 'live';
+  }
+  if (modeSetting === 'test' && hasTest && (env.PAYSTACK_MODE || '').trim().toLowerCase() !== 'live' && !fallbackSec.startsWith('sk_live_')) {
+    effectiveMode = 'test';
+  }
+
+  const secretKey = effectiveMode === 'live' ? liveSec || fallbackSec : testSec || fallbackSec;
+  const publicKey = effectiveMode === 'live' ? livePub || fallbackPub : testPub || fallbackPub;
   return {
     mode: effectiveMode,
-    liveConfirmed,
+    liveConfirmed: effectiveMode === 'live' || liveConfirmed,
     transfersEnabled: (await getSetting(env, 'paystack_transfers_enabled', '0')) === '1',
     businessMode: (await getSetting(env, 'paystack_transfers_enabled', '0')) === '1' ? 'registered_transfers' : 'starter_manual',
     secretKey,
     publicKey,
     configured: Boolean(secretKey && publicKey),
-    testConfigured: Boolean(testSec && testPub),
-    liveConfigured: Boolean(liveSec && livePub),
+    testConfigured: hasTest,
+    liveConfigured: hasLive,
   };
 }
 
@@ -767,7 +789,13 @@ export async function onRequest(context: EventContext): Promise<Response> {
     // Cover image from Cloudflare R2 or Firebase Storage
     if (path.startsWith('/api/covers/') && method === 'GET') {
       const name = path.slice('/api/covers/'.length).replace(/[^a-zA-Z0-9._-]/g, '');
-      const fbRes = await fetchFromR2OrFirebaseStorage(env, [`BOOK_COVERS/${name}`, `vault/covers/${name}`]);
+      const fbRes = await fetchFromR2OrFirebaseStorage(env, [
+        `BOOK_COVERS/${name}`,
+        `SKILLVAULT/BOOK_COVERS/${name}`,
+        `vault/covers/${name}`,
+        `skillvault/covers/${name}`,
+        `covers/${name}`,
+      ]);
       if (!fbRes) return new Response('Not found', { status: 404 });
       return new Response(fbRes.body, {
         headers: {
@@ -933,7 +961,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
       let hasAccess = Boolean(row.is_free || Number(row.price_ngn) <= 0);
       let isSaved = false;
       if (user) {
-        if (user.role === 'admin') {
+        if (isAdminRole(user.role)) {
           hasAccess = true;
         } else {
           const owned = await env.DB.prepare('SELECT id FROM library_access WHERE user_id = ? AND product_id = ?')
@@ -1306,7 +1334,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
           .bind(user.id, row.id)
           .first();
         const sub = await hasActiveSubscription(env, user.id);
-        if (user.role !== 'admin' && !access && !sub.active) {
+        if (!isAdminRole(user.role) && !access && !sub.active) {
           return json({ error: 'Purchase this book or activate All-Access pass first to unlock full online reading.' }, 403);
         }
       }
@@ -1437,7 +1465,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
         .bind(user.id, product.id)
         .first();
       const sub = await hasActiveSubscription(env, user.id);
-      if (user.role !== 'admin' && !isFree && !owned && !sub.active) {
+      if (!isAdminRole(user.role) && !isFree && !owned && !sub.active) {
         return json({ error: 'Purchase this guide or activate All-Access Pass first.' }, 403);
       }
       const ttlSeconds = Math.max(60, Math.min(900, Number(url.searchParams.get('ttl') || 300)));
@@ -1479,19 +1507,24 @@ export async function onRequest(context: EventContext): Promise<Response> {
         .bind(user.id, product.id)
         .first<any>();
       const sub = await hasActiveSubscription(env, user.id);
-      if (user.role !== 'admin' && !isFree && !owned && !sub.active) {
+      if (!isAdminRole(user.role) && !isFree && !owned && !sub.active) {
         return json({ error: 'Purchase required for download.' }, 403);
       }
 
-      const doc = await env.DB.prepare('SELECT vault_relative_path, folder_shelf FROM documents WHERE product_id = ?')
+      const doc = await env.DB.prepare('SELECT vault_relative_path, folder_shelf, original_filename FROM documents WHERE product_id = ?')
         .bind(product.id)
-        .first<{ vault_relative_path: string; folder_shelf: string }>();
+        .first<{ vault_relative_path: string; folder_shelf: string; original_filename?: string }>();
       const candidateKeys = [
         (product as any).firebase_storage_path,
         doc?.vault_relative_path,
+        doc?.vault_relative_path ? `SKILLVAULT/${String(doc.vault_relative_path).replace(/^\/+/, '')}` : '',
+        doc?.folder_shelf && product.pdf_filename ? `SKILLVAULT/DOCUMENT_LIBRARY/${doc.folder_shelf}/${product.pdf_filename}` : '',
+        doc?.folder_shelf && doc?.original_filename ? `SKILLVAULT/DOCUMENT_LIBRARY/${doc.folder_shelf}/${doc.original_filename}` : '',
         doc?.folder_shelf && product.pdf_filename ? `DOCUMENT_LIBRARY/${doc.folder_shelf}/${product.pdf_filename}` : '',
         doc?.folder_shelf && product.pdf_filename ? `PDFs/${doc.folder_shelf}/${product.pdf_filename}` : '',
+        `vault/pdfs/${product.pdf_filename}`,
         `vault/pdfs/${product.slug}.pdf`,
+        `skillvault/pdfs/${product.pdf_filename}`,
         `pdfs/${product.pdf_filename}`,
         product.pdf_filename,
       ].filter(Boolean) as string[];
@@ -1635,7 +1668,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
         .bind(reference)
         .first<any>();
       if (!order) return json({ error: 'Subscription order reference not found.' }, 404);
-      if (order.user_id !== user.id && user.role !== 'admin') return json({ error: 'Access denied.' }, 403);
+      if (order.user_id !== user.id && !isAdminRole(user.role)) return json({ error: 'Access denied.' }, 403);
 
       if (order.payment_status !== 'completed') {
         const cfg = await getPaystackConfig(env);
@@ -1852,7 +1885,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
       const reference = decodeURIComponent(path.slice('/api/checkout/verify/'.length));
       const order = await env.DB.prepare('SELECT * FROM orders WHERE payment_reference = ?').bind(reference).first<any>();
       if (!order) return json({ error: 'Order not found.' }, 404);
-      if (order.user_id !== user.id && user.role !== 'admin') return json({ error: 'Access denied.' }, 403);
+      if (order.user_id !== user.id && !isAdminRole(user.role)) return json({ error: 'Access denied.' }, 403);
       if (order.payment_status === 'completed') return json({ verified: true, order });
 
       const cfg = await getPaystackConfig(env);
@@ -1868,7 +1901,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
       return json({ verified: true, order: finalized });
     }
 
-    if (path === '/api/payments/paystack/webhook' && method === 'POST') {
+    if ((path === '/api/payments/paystack/webhook' || path === '/api/paystack/webhook') && method === 'POST') {
       const rawText = await request.text();
       const sig = request.headers.get('x-paystack-signature') || '';
       const secrets = [env.PAYSTACK_TEST_SECRET_KEY, env.PAYSTACK_LIVE_SECRET_KEY, env.PAYSTACK_SECRET_KEY].filter(
@@ -2264,6 +2297,8 @@ export async function onRequest(context: EventContext): Promise<Response> {
       return json({
         configured: Boolean(env.ADMIN_PASSCODE?.trim() || storedHash),
         authenticated: Boolean(adminUser),
+        role: adminUser?.role || null,
+        isSuperAdmin: Boolean(adminUser && (isSuperAdminRole(adminUser.role) || isSuperAdminRole(adminUser.session_role))),
       });
     }
 
@@ -2272,31 +2307,37 @@ export async function onRequest(context: EventContext): Promise<Response> {
       const passcode = String(body.passcode || '');
       const envCode = env.ADMIN_PASSCODE?.trim() || '';
       const storedHash = await getSetting(env, 'admin_passcode_hash', '');
+      const passwordChangedInApp = (await getSetting(env, 'admin_password_changed', '0')) === '1';
 
       let ok = false;
-      if (envCode && passcode === envCode) ok = true;
-      else if (storedHash && verifyPassword(passcode, storedHash)) ok = true;
+      if (passwordChangedInApp && storedHash) {
+        ok = verifyPassword(passcode, storedHash);
+      } else if (envCode && passcode.length === envCode.length) {
+        ok = crypto.timingSafeEqual(Buffer.from(passcode), Buffer.from(envCode));
+      } else if (storedHash) {
+        ok = verifyPassword(passcode, storedHash);
+      }
 
       if (!ok) return json({ error: 'Invalid administrator password.' }, 401);
 
-      let adminUser = await env.DB.prepare("SELECT id FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1").first<{ id: number }>();
+      let adminUser = await env.DB.prepare("SELECT id, role FROM users WHERE role IN ('super_admin', 'admin', 'authorized_admin') ORDER BY id ASC LIMIT 1").first<{ id: number; role: string }>();
       if (!adminUser) {
         const ins = await env.DB.prepare(
           "INSERT INTO users (name, nickname, email, password_hash, role, status, preferred_currency, email_verified) VALUES ('SkillVault Administrator', 'Admin', 'admin@skillvault.local', ?, 'admin', 'active', 'NGN', 1)"
         )
           .bind(hashPassword(crypto.randomBytes(24).toString('hex')))
           .run();
-        adminUser = { id: Number(ins.meta.last_row_id) };
+        adminUser = { id: Number(ins.meta.last_row_id), role: 'admin' };
       }
 
       const rawToken = crypto.randomBytes(32).toString('hex');
-      const expiresAt = new Date(Date.now() + 7 * 86400 * 1000).toISOString();
-      await env.DB.prepare("INSERT INTO sessions (token_hash, user_id, role, expires_at) VALUES (?, ?, 'admin', ?)")
-        .bind(hashToken(rawToken), adminUser.id, expiresAt)
+      const expiresAt = new Date(Date.now() + 3 * 86400 * 1000).toISOString();
+      await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, role, expires_at) VALUES (?, ?, ?, ?)')
+        .bind(hashToken(rawToken), adminUser.id, adminUser.role || 'admin', expiresAt)
         .run();
 
       return json({ ok: true, adminToken: rawToken }, 200, {
-        'Set-Cookie': makeCookieHeader('sv_admin_session', rawToken, 7 * 86400),
+        'Set-Cookie': makeCookieHeader('sv_admin_session', rawToken, 3 * 86400),
       });
     }
 
