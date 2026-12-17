@@ -5,6 +5,7 @@ import { AffiliatePortalView } from './components/AffiliatePortalView.tsx';
 import { AuthCard } from './components/AuthViews.tsx';
 import { CustomerDashboardView } from './components/CustomerDashboardView.tsx';
 import { DigitalReaderView } from './components/DigitalReaderView.tsx';
+import { DocumentsLibraryView } from './components/DocumentsLibraryView.tsx';
 import { SiteLayout } from './components/HeaderFooter.tsx';
 import { HomepageView } from './components/HomepageView.tsx';
 import { MarketplaceView } from './components/MarketplaceView.tsx';
@@ -151,9 +152,11 @@ export default function App() {
     (async () => {
       if (refParam) {
         try {
+          const path = window.location.pathname;
+          const productSlug = path.startsWith('/library/') ? decodeURIComponent(path.slice('/library/'.length)) : undefined;
           await apiRequest('/api/referrals/click', {
             method: 'POST',
-            body: JSON.stringify({ referralCode: refParam }),
+            body: JSON.stringify({ referralCode: refParam, productSlug }),
           });
         } catch {
           // ignore invalid referral code
@@ -351,6 +354,10 @@ export default function App() {
       );
     }
 
+    if (currentPath === '/documents') {
+      return <DocumentsLibraryView user={user} categories={categories} onNavigate={navigate} />;
+    }
+
     if (currentPath.startsWith('/library/')) {
       const slug = decodeURIComponent(currentPath.slice('/library/'.length));
       return (
@@ -428,7 +435,14 @@ export default function App() {
     }
 
     if (currentPath === '/affiliate') {
-      return <AffiliatePortalView user={user} wealthStories={wealthStories} onNavigate={navigate} />;
+      return (
+        <AffiliatePortalView
+          user={user}
+          categories={categories}
+          wealthStories={wealthStories}
+          onNavigate={navigate}
+        />
+      );
     }
 
     if (currentPath === '/about') {

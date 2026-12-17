@@ -327,8 +327,6 @@ ensureColumnExists('payout_requests', 'fee_pct', 'REAL NOT NULL DEFAULT 0');
 ensureColumnExists('users', 'firebase_uid', "TEXT NOT NULL DEFAULT ''");
 ensureColumnExists('products', 'firebase_storage_path', "TEXT NOT NULL DEFAULT ''");
 ensureColumnExists('products', 'firebase_download_url', "TEXT NOT NULL DEFAULT ''");
-ensureColumnExists('managed_documents', 'firebase_storage_path', "TEXT NOT NULL DEFAULT ''");
-ensureColumnExists('managed_documents', 'firebase_download_url', "TEXT NOT NULL DEFAULT ''");
 
 // Central Document Vault, Storage Portability, Backups, Exports, PDF Intelligence, University & Governance tables
 db.exec(`
@@ -669,6 +667,9 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_managed_docs_uid ON managed_documents(doc_uid);
 `);
 
+ensureColumnExists('managed_documents', 'firebase_storage_path', "TEXT NOT NULL DEFAULT ''");
+ensureColumnExists('managed_documents', 'firebase_download_url', "TEXT NOT NULL DEFAULT ''");
+
 // Production Finance Ledger, Paystack Webhooks Idempotency, Refunds, Subscriptions & Document Access Logs
 db.exec(`
   CREATE TABLE IF NOT EXISTS ledger_accounts (
@@ -978,8 +979,8 @@ export function seedInitialMetadata() {
     34
   );
 
-  // Consolidate backend storage providers by removing legacy Supabase or Cloudflare R2 provider rows
-  db.exec("DELETE FROM storage_providers WHERE provider_type IN ('supabase_storage', 'r2_bucket')");
+  // Remove legacy Supabase storage provider rows while preserving Local Vault, S3-compatible, and Cloudflare R2 providers
+  db.exec("DELETE FROM storage_providers WHERE provider_type = 'supabase_storage'");
 }
 
 export function getSetting(key: string, fallback = ''): string {

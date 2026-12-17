@@ -1,15 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Share2, Wallet } from 'lucide-react';
-import { apiRequest } from '../lib/api.ts';
-import type { AffiliateProfile, AuthUser, CommissionRecord, PayoutRequest, Product } from '../types.ts';
+import { Check, Copy, Search, Share2, Wallet } from 'lucide-react';
+import { apiRequest, fetchAffiliateCatalog } from '../lib/api.ts';
+import type { AffiliateProfile, AuthUser, Category, CommissionRecord, PayoutRequest, Product } from '../types.ts';
 
 interface AffiliatePortalViewProps {
   user: AuthUser | null;
+  categories?: Category[];
   wealthStories?: Product[];
   onNavigate: (path: string) => void;
 }
 
-export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({ user, wealthStories = [], onNavigate }) => {
+export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({
+  user,
+  categories = [],
+  wealthStories = [],
+  onNavigate,
+}) => {
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [commissionPct, setCommissionPct] = useState(30);
@@ -38,8 +44,18 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({ user, 
 
   const [copied, setCopied] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [copiedPitchSlug, setCopiedPitchSlug] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [affCatalog, setAffCatalog] = useState<
+    Array<Product & { commission_pct: number; estimated_commission_ngn: number; referral_path: string }>
+  >([]);
+  const [affCatSearch, setAffCatSearch] = useState('');
+  const [affCatFilter, setAffCatFilter] = useState('all');
+  const [affCatPage, setAffCatPage] = useState(1);
+  const [affCatTotal, setAffCatTotal] = useState(0);
+  const [affCatTotalPages, setAffCatTotalPages] = useState(1);
 
   const loadDashboard = async () => {
     if (!user) return;
@@ -76,6 +92,30 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({ user, 
   useEffect(() => {
     loadDashboard();
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || !registered) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      fetchAffiliateCatalog({
+        page: affCatPage,
+        limit: 12,
+        category: affCatFilter,
+        search: affCatSearch,
+      })
+        .then((res) => {
+          if (cancelled) return;
+          setAffCatalog(res.items || []);
+          setAffCatTotal(res.total || 0);
+          setAffCatTotalPages(res.totalPages || 1);
+        })
+        .catch(() => {});
+    }, 200);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [user?.id, registered, affCatPage, affCatFilter, affCatSearch]);
 
   const validateClientBank = (): string | null => {
     if (!bankName.trim()) return 'Please select or enter your bank name.';
@@ -543,53 +583,133 @@ export const AffiliatePortalView: React.FC<AffiliatePortalViewProps> = ({ user, 
             </div>
           </div>
 
-          {wealthStories.length > 0 && affiliate && (
+          {affiliate && (
             <div className="rounded-xl border border-[#DFC793] bg-[#FBF6EC] p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-wider text-[#9A6D1C]">
-                    High-Interest Partner Shelf · {commissionPct}% Commission
+                    Complete Partner Promotion Catalogue · {commissionPct}% Commission
                   </p>
                   <h2 className="font-display text-xl font-bold text-[#111B2E]">
-                    Promote Wealth Stories &amp; Billionaire Journeys
+                    Search &amp; Generate Referral Links ({affCatTotal.toLocaleString()} Paid Editions)
                   </h2>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('/library?category=wealth-stories-billionaire-journeys')}
+                  onClick={() => onNavigate('/pdf-library')}
                   className="text-xs font-semibold text-[#0D7A5F] hover:underline"
                 >
-                  Browse all {wealthStories.length} editions →
+                  Open Storefront Library →
                 </button>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {wealthStories.slice(0, 6).map((book) => {
-                  const bookRefUrl = `${window.location.origin}/library/${encodeURIComponent(book.slug)}?ref=${encodeURIComponent(affiliate.referral_code)}`;
-                  const isCopied = copiedSlug === book.slug;
-                  return (
-                    <div key={book.id} className="rounded-lg border border-[#E6DFD3] bg-white p-3.5 text-xs flex flex-col justify-between gap-2.5">
-                      <div>
-                        <p className="font-semibold text-[#111B2E] line-clamp-1">{book.title}</p>
-                        <p className="font-mono text-[11px] text-[#5A6577] mt-0.5">
-                          ₦{Number(book.price_ngn).toLocaleString()} · Earns ~₦{Math.round(Number(book.price_ngn) * (commissionPct / 100)).toLocaleString()}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await navigator.clipboard.writeText(bookRefUrl);
-                          setCopiedSlug(book.slug);
-                          setTimeout(() => setCopiedSlug(null), 1800);
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 rounded border border-[#0D7A5F] bg-[#EAF4F0] px-3 py-1.5 font-semibold text-[#0D7A5F] hover:bg-[#0D7A5F] hover:text-white transition-colors"
-                      >
-                        {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        <span>{isCopied ? 'Referral Link Copied' : 'Copy Referral Link'}</span>
-                      </button>
-                    </div>
-                  );
-                })}
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+                <div className="relative sm:col-span-7">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6577]" />
+                  <input
+                    type="search"
+                    value={affCatSearch}
+                    onChange={(e) => {
+                      setAffCatSearch(e.target.value);
+                      setAffCatPage(1);
+                    }}
+                    placeholder="Search any guide, student handbook, affiliate book, or wealth story..."
+                    className="h-10 w-full rounded-lg border border-[#DCD4C6] bg-white pl-9 pr-3 text-xs text-[#111B2E]"
+                  />
+                </div>
+                <div className="sm:col-span-5">
+                  <select
+                    value={affCatFilter}
+                    onChange={(e) => {
+                      setAffCatFilter(e.target.value);
+                      setAffCatPage(1);
+                    }}
+                    className="h-10 w-full rounded-lg border border-[#DCD4C6] bg-white px-3 text-xs font-semibold text-[#111B2E]"
+                  >
+                    <option value="all">All Categories</option>
+                    {categories.map((cat) => (
+                      <option key={cat.slug} value={cat.slug}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
+
+              {affCatalog.length === 0 && wealthStories.length > 0 ? (
+                <p className="text-xs text-[#5A6577]">No matching paid books found for this filter.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {affCatalog.map((book) => {
+                    const bookRefUrl = `${window.location.origin}${book.referral_path}`;
+                    const isCopied = copiedSlug === book.slug;
+                    const isPitchCopied = copiedPitchSlug === book.slug;
+                    const pitchText = `Recommended practical guide: "${book.title}" — read Page 1 free and unlock full access here: ${bookRefUrl}`;
+                    return (
+                      <div key={book.id} className="rounded-lg border border-[#E6DFD3] bg-white p-3.5 text-xs flex flex-col justify-between gap-2.5">
+                        <div>
+                          <p className="font-mono text-[10px] uppercase text-[#0D7A5F]">{book.category_name}</p>
+                          <p className="mt-0.5 font-semibold text-[#111B2E] line-clamp-2">{book.title}</p>
+                          <p className="font-mono text-[11px] text-[#5A6577] mt-1">
+                            ₦{Number(book.price_ngn).toLocaleString()} · Earns{' '}
+                            <strong className="text-[#0D7A5F]">₦{Number(book.estimated_commission_ngn).toLocaleString()}</strong> ({book.commission_pct}%)
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(bookRefUrl);
+                              setCopiedSlug(book.slug);
+                              setTimeout(() => setCopiedSlug(null), 1800);
+                            }}
+                            className="inline-flex items-center justify-center gap-1 rounded border border-[#0D7A5F] bg-[#EAF4F0] px-2.5 py-1.5 font-semibold text-[#0D7A5F] hover:bg-[#0D7A5F] hover:text-white transition-colors"
+                          >
+                            {isCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                            <span>{isCopied ? 'Copied' : 'Copy Link'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await navigator.clipboard.writeText(pitchText);
+                              setCopiedPitchSlug(book.slug);
+                              setTimeout(() => setCopiedPitchSlug(null), 1800);
+                            }}
+                            className="inline-flex items-center justify-center gap-1 rounded border border-[#DCD4C6] bg-[#FAF7F2] px-2.5 py-1.5 font-semibold text-[#111B2E] hover:border-[#0D7A5F]"
+                          >
+                            {isPitchCopied ? <Check className="h-3 w-3 text-[#0D7A5F]" /> : <Share2 className="h-3 w-3" />}
+                            <span>{isPitchCopied ? 'Copied' : 'Promo Note'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {affCatTotalPages > 1 && (
+                <div className="flex items-center justify-between pt-2 text-xs text-[#4A5568]">
+                  <span>Page {affCatPage} of {affCatTotalPages}</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={affCatPage <= 1}
+                      onClick={() => setAffCatPage((p) => Math.max(1, p - 1))}
+                      className="rounded border border-[#DCD4C6] bg-white px-3 py-1 font-semibold disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      disabled={affCatPage >= affCatTotalPages}
+                      onClick={() => setAffCatPage((p) => Math.min(affCatTotalPages, p + 1))}
+                      className="rounded border border-[#DCD4C6] bg-white px-3 py-1 font-semibold disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </>

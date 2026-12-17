@@ -317,6 +317,15 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({
               <GraduationCap className="h-3.5 w-3.5 text-[#0D7A5F]" />
               <span>University &amp; Course Finder</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/documents')}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#DFC793] bg-[#FBF6EC] px-3 text-xs font-semibold text-[#9A6D1C] hover:border-[#9A6D1C]"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              <span>Workbooks &amp; Templates ({catalogCounts?.standaloneDocuments ?? 24})</span>
+            </button>
           </div>
 
           {showCourseFinder && (

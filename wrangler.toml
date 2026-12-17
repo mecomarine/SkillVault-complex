@@ -20,6 +20,11 @@ database_name = "skillvault-db"
 database_id = "REPLACE_WITH_YOUR_CLOUDFLARE_D1_DATABASE_ID"
 migrations_dir = "cloudflare/d1"
 
+# Optional: Bind a Cloudflare R2 bucket for portable zero-egress PDF, digital book & cover storage
+# [[r2_buckets]]
+# binding = "VAULT_BUCKET"
+# bucket_name = "skillvault-library"
+
 [env.preview.vars]
 APP_URL = "https://preview.skillvault.pages.dev"
 PAYSTACK_MODE = "test"

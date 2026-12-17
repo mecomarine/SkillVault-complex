@@ -51,6 +51,7 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
   const pdfCount = catalogCounts?.pdfGuides ?? products.filter((p) => p.has_pdf).length;
   const digitalCount = catalogCounts?.digitalBooks ?? products.filter((p) => p.has_digital).length;
   const totalPublished = catalogCounts?.published ?? products.length;
+  const standaloneDocsCount = catalogCounts?.standaloneDocuments ?? 24;
   const commissionPct = settings?.affiliate_commission_pct ?? 30;
 
   return (
@@ -88,6 +89,13 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
                 >
                   <BookOpen className="h-4 w-4" aria-hidden="true" />
                   Read Digital Books
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/documents')}
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-[#D4CBB8] bg-white px-4 text-sm font-semibold text-[#111B2E] transition-colors hover:border-[#0D7A5F] hover:text-[#0D7A5F] whitespace-nowrap shrink-0"
+                >
+                  Workbooks ({standaloneDocsCount})
                 </button>
                 <a
                   href="#affiliate"
@@ -176,6 +184,13 @@ export const HomepageView: React.FC<HomepageViewProps> = ({
                   className="rounded-lg border border-[#D3E5DE] bg-[#F4FAF7] px-3 py-1.5 text-xs font-semibold text-[#0D7A5F] hover:border-[#0D7A5F]"
                 >
                   Digital Books ({digitalCount.toLocaleString()})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/documents')}
+                  className="rounded-lg border border-[#DFC793] bg-[#FBF6EC] px-3 py-1.5 text-xs font-semibold text-[#9A6D1C] hover:border-[#9A6D1C]"
+                >
+                  Workbooks &amp; Templates ({standaloneDocsCount})
                 </button>
               </div>
             </div>

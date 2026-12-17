@@ -242,14 +242,14 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           </div>
 
           <div className="rounded-xl border border-[#E6DFD3] bg-white p-4 space-y-2.5 text-xs text-[#4A5568]">
-            <div className="flex justify-between">
+            <div className="flex justify-between gap-2">
               <span>Format</span>
-              <span className="font-mono font-semibold text-[#111B2E]">
+              <span className="text-right font-mono font-semibold text-[#111B2E]">
                 {product.product_format === 'both'
-                  ? 'PDF + Digital Book'
+                  ? `PDF (${product.pdf_page_count || 'Full'} pp) + Online Book`
                   : product.product_format === 'digital_book'
-                  ? 'Digital Book Only'
-                  : 'PDF Edition Only'}
+                  ? 'Interactive Digital Book Only'
+                  : 'Downloadable PDF Manual Only'}
               </span>
             </div>
             {product.subcategory && (
@@ -509,7 +509,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 }`}
               >
                 <p>{checkoutNotice}</p>
-                {paystackUrl && (
+                {paystackUrl ? (
                   <a
                     href={paystackUrl}
                     className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#0D7A5F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#095C47]"
@@ -517,6 +517,15 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     <span>Continue to Paystack Secure Payment</span>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </a>
+                ) : !hasAccess && (
+                  <button
+                    type="button"
+                    disabled={checkoutLoading}
+                    onClick={handleCheckout}
+                    className="mt-2.5 inline-flex items-center rounded-lg border border-amber-700 bg-white px-3.5 py-1.5 font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    {checkoutLoading ? 'Retrying...' : 'Retry Checkout'}
+                  </button>
                 )}
               </div>
             )}
@@ -524,7 +533,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[#5A6577]">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-[#0D7A5F]" />
-                Server-Verified Paystack Payment
+                Paystack Verified · Supports NGN, USD, GBP, GHS, ZAR, KES &amp; International Cards
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <FileText className="h-4 w-4 text-[#0D7A5F]" />

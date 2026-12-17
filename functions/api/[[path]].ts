@@ -12,8 +12,18 @@ interface D1Database {
   batch<T = any>(statements: D1PreparedStatement[]): Promise<T[]>;
 }
 
+interface R2ObjectBody {
+  body: ReadableStream;
+  httpMetadata?: { contentType?: string };
+}
+
+interface R2Bucket {
+  get(key: string): Promise<R2ObjectBody | null>;
+}
+
 export interface Env {
   DB: D1Database;
+  VAULT_BUCKET?: R2Bucket;
   APP_URL?: string;
   ADMIN_PASSCODE?: string;
   SESSION_SECRET?: string;
@@ -48,6 +58,28 @@ async function fetchFromFirebaseStorage(
     if (res.ok && res.body) return res;
   }
   return null;
+}
+
+async function fetchFromR2OrFirebaseStorage(
+  env: Env,
+  candidatePaths: string[],
+  directUrl?: string | null
+): Promise<Response | null> {
+  if (env.VAULT_BUCKET) {
+    for (const rawKey of candidatePaths) {
+      const cleanKey = String(rawKey || '').replace(/^\/+/, '');
+      if (!cleanKey) continue;
+      const obj = await env.VAULT_BUCKET.get(cleanKey);
+      if (obj && obj.body) {
+        const headers = new Headers();
+        if (obj.httpMetadata?.contentType) {
+          headers.set('Content-Type', obj.httpMetadata.contentType);
+        }
+        return new Response(obj.body, { headers });
+      }
+    }
+  }
+  return fetchFromFirebaseStorage(env, candidatePaths, directUrl);
 }
 
 interface EventContext {
@@ -732,10 +764,10 @@ export async function onRequest(context: EventContext): Promise<Response> {
       });
     }
 
-    // Cover image from Firebase Storage
+    // Cover image from Cloudflare R2 or Firebase Storage
     if (path.startsWith('/api/covers/') && method === 'GET') {
       const name = path.slice('/api/covers/'.length).replace(/[^a-zA-Z0-9._-]/g, '');
-      const fbRes = await fetchFromFirebaseStorage(env, [`BOOK_COVERS/${name}`, `vault/covers/${name}`]);
+      const fbRes = await fetchFromR2OrFirebaseStorage(env, [`BOOK_COVERS/${name}`, `vault/covers/${name}`]);
       if (!fbRes) return new Response('Not found', { status: 404 });
       return new Response(fbRes.body, {
         headers: {
@@ -1283,10 +1315,11 @@ export async function onRequest(context: EventContext): Promise<Response> {
       if (!content || !Array.isArray(content.chapters) || content.chapters.length === 0) {
         const candidateKeys = [
           row.digital_filename ? `DIGITAL_BOOKS/${row.digital_filename}` : '',
+          row.digital_filename ? `digital/${row.digital_filename}` : '',
           `DIGITAL_BOOKS/${row.slug}.json`,
           `digital_books/${row.slug}.json`,
         ].filter(Boolean);
-        const fbRes = await fetchFromFirebaseStorage(env, candidateKeys);
+        const fbRes = await fetchFromR2OrFirebaseStorage(env, candidateKeys);
         if (fbRes) {
           content = parseJsonSafe(await fbRes.text(), null);
         }
@@ -1450,22 +1483,24 @@ export async function onRequest(context: EventContext): Promise<Response> {
         return json({ error: 'Purchase required for download.' }, 403);
       }
 
-      const doc = await env.DB.prepare('SELECT vault_relative_path FROM documents WHERE product_id = ?')
+      const doc = await env.DB.prepare('SELECT vault_relative_path, folder_shelf FROM documents WHERE product_id = ?')
         .bind(product.id)
-        .first<{ vault_relative_path: string }>();
+        .first<{ vault_relative_path: string; folder_shelf: string }>();
       const candidateKeys = [
         (product as any).firebase_storage_path,
-        `vault/pdfs/${product.slug}.pdf`,
         doc?.vault_relative_path,
+        doc?.folder_shelf && product.pdf_filename ? `DOCUMENT_LIBRARY/${doc.folder_shelf}/${product.pdf_filename}` : '',
+        doc?.folder_shelf && product.pdf_filename ? `PDFs/${doc.folder_shelf}/${product.pdf_filename}` : '',
+        `vault/pdfs/${product.slug}.pdf`,
         `pdfs/${product.pdf_filename}`,
         product.pdf_filename,
       ].filter(Boolean) as string[];
-      const fbRes = await fetchFromFirebaseStorage(
+      const fbRes = await fetchFromR2OrFirebaseStorage(
         env,
         candidateKeys,
         (product as any).firebase_download_url || null
       );
-      if (!fbRes) return json({ error: 'PDF object not found in Firebase Storage.' }, 404);
+      if (!fbRes) return json({ error: 'PDF object not found in Cloudflare R2 or Firebase Storage.' }, 404);
 
       if (owned) {
         await env.DB.prepare("UPDATE library_access SET download_count = download_count + 1, last_downloaded_at = datetime('now') WHERE id = ?")
@@ -2388,6 +2423,7 @@ export async function onRequest(context: EventContext): Promise<Response> {
           firebaseConfigured: Boolean(env.FIREBASE_PROJECT_ID?.trim() || 'ageless-being-j4cnq'),
           firebaseProjectId: env.FIREBASE_PROJECT_ID || 'ageless-being-j4cnq',
           firebaseStorageBucket: env.FIREBASE_STORAGE_BUCKET || 'ageless-being-j4cnq.firebasestorage.app',
+          r2BucketConfigured: Boolean(env.VAULT_BUCKET),
           adminEnvPasscodeConfigured: Boolean(env.ADMIN_PASSCODE?.trim()),
         },
       });

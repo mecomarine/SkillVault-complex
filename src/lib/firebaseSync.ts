@@ -236,7 +236,7 @@ export async function syncLibraryDocumentToFirestore(docRecord: {
   docUid: string;
   title: string;
   categorySlug: string;
-  fileFormat: 'pdf' | 'docx' | 'txt' | 'md' | 'json';
+  fileFormat: 'pdf' | 'docx' | 'doc' | 'txt' | 'md' | 'json';
   firebaseStoragePath: string;
   firebaseDownloadUrl: string;
   fileSizeBytes: number;

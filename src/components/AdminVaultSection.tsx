@@ -156,7 +156,7 @@ export const AdminVaultSection: React.FC<AdminVaultSectionProps> = ({
   // Cloudflare Quota & Storage Provider actions
   const [cloudflareStatus, setCloudflareStatus] = useState<CloudflareQuotaStatus | null>(null);
   const [newProvName, setNewProvName] = useState('');
-  const [newProvType, setNewProvType] = useState<'secondary_local' | 's3_compatible'>('secondary_local');
+  const [newProvType, setNewProvType] = useState<'secondary_local' | 'r2_bucket' | 's3_compatible'>('secondary_local');
   const [newProvBucket, setNewProvBucket] = useState('');
   const [newProvEndpoint, setNewProvEndpoint] = useState('');
   const [newProvRegion, setNewProvRegion] = useState('auto');
@@ -811,7 +811,7 @@ export const AdminVaultSection: React.FC<AdminVaultSectionProps> = ({
                   Storage Portability &amp; Non-Destructive Migration
                 </h2>
                 <p className="mt-1 text-xs text-[#4A5568]">
-                  Configure additional storage backends (Secondary Local Mirror, S3-Compatible / R2, or Supabase Storage). Credentials stay strictly in server environment variables; migrations copy and SHA-256 verify objects before any cutover.
+                  Configure additional storage backends (Secondary Local Mirror, Cloudflare R2, or S3-Compatible Object Storage). Credentials stay strictly in server environment variables; migrations copy and SHA-256 verify objects before any cutover.
                 </p>
               </div>
               <CloudCog className="h-6 w-6 text-[#0D7A5F]" />
@@ -1018,10 +1018,20 @@ export const AdminVaultSection: React.FC<AdminVaultSectionProps> = ({
                 />
                 <select
                   value={newProvType}
-                  onChange={(e) => setNewProvType(e.target.value as any)}
+                  onChange={(e) => {
+                    const nextType = e.target.value as 'secondary_local' | 'r2_bucket' | 's3_compatible';
+                    setNewProvType(nextType);
+                    if (nextType === 'r2_bucket') {
+                      setNewProvRegion('auto');
+                      setNewProvSecretPrefix('R2_VAULT');
+                    } else if (nextType === 's3_compatible') {
+                      setNewProvSecretPrefix('S3_VAULT');
+                    }
+                  }}
                   className="h-9 w-full rounded-lg border border-[#DCD4C6] bg-white px-3"
                 >
                   <option value="secondary_local">Secondary Local Mirror Folder</option>
+                  <option value="r2_bucket">Cloudflare R2 Object Bucket (S3 API)</option>
                   <option value="s3_compatible">S3-Compatible Object Storage (AWS S3 / MinIO)</option>
                 </select>
                 <input
@@ -1029,16 +1039,26 @@ export const AdminVaultSection: React.FC<AdminVaultSectionProps> = ({
                   required
                   value={newProvBucket}
                   onChange={(e) => setNewProvBucket(e.target.value)}
-                  placeholder={newProvType === 'secondary_local' ? 'Subfolder under storage_mirrors/ (e.g. vault_mirror)' : 'Bucket Name'}
+                  placeholder={
+                    newProvType === 'secondary_local'
+                      ? 'Subfolder under storage_mirrors/ (e.g. vault_mirror)'
+                      : newProvType === 'r2_bucket'
+                        ? 'R2 Bucket Name (e.g. skillvault-library)'
+                        : 'Bucket Name'
+                  }
                   className="h-9 w-full rounded-lg border border-[#DCD4C6] bg-white px-3 font-mono"
                 />
-                {newProvType === 's3_compatible' && (
+                {(newProvType === 's3_compatible' || newProvType === 'r2_bucket') && (
                   <>
                     <input
                       type="url"
                       value={newProvEndpoint}
                       onChange={(e) => setNewProvEndpoint(e.target.value)}
-                      placeholder="S3 Endpoint URL (https://s3.us-east-1.amazonaws.com)"
+                      placeholder={
+                        newProvType === 'r2_bucket'
+                          ? 'https://<ACCOUNT_ID>.r2.cloudflarestorage.com'
+                          : 'S3 Endpoint URL (https://s3.us-east-1.amazonaws.com)'
+                      }
                       className="h-9 w-full rounded-lg border border-[#DCD4C6] bg-white px-3 font-mono"
                     />
                     <div className="grid grid-cols-2 gap-2">
@@ -1053,7 +1073,7 @@ export const AdminVaultSection: React.FC<AdminVaultSectionProps> = ({
                         type="text"
                         value={newProvSecretPrefix}
                         onChange={(e) => setNewProvSecretPrefix(e.target.value.toUpperCase())}
-                        placeholder="ENV Prefix (S3_VAULT)"
+                        placeholder={newProvType === 'r2_bucket' ? 'ENV Prefix (R2_VAULT)' : 'ENV Prefix (S3_VAULT)'}
                         className="h-9 rounded-lg border border-[#DCD4C6] bg-white px-3 font-mono"
                       />
                     </div>

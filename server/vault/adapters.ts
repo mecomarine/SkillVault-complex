@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
-export type StorageProviderType = 'local_vault' | 'secondary_local' | 's3_compatible';
+export type StorageProviderType = 'local_vault' | 'secondary_local' | 's3_compatible' | 'r2_bucket';
 
 export interface StorageProviderRecord {
   id: number;
@@ -209,21 +209,37 @@ class S3CompatibleAdapter implements StorageProviderAdapter {
 
   constructor(provider: StorageProviderRecord) {
     this.provider = provider;
-    const prefix = (provider.env_secret_prefix || 'S3_VAULT').replace(/[^A-Z0-9_]/gi, '').toUpperCase();
-    this.accessKey = (process.env[`${prefix}_ACCESS_KEY_ID`] || process.env.S3_ACCESS_KEY_ID || '').trim();
-    this.secretKey = (process.env[`${prefix}_SECRET_ACCESS_KEY`] || process.env.S3_SECRET_ACCESS_KEY || '').trim();
-    this.endpoint = (provider.endpoint_url || process.env[`${prefix}_ENDPOINT`] || process.env.S3_ENDPOINT || '').trim().replace(/\/$/, '');
+    const defaultPrefix = provider.provider_type === 'r2_bucket' ? 'R2_VAULT' : 'S3_VAULT';
+    const prefix = (provider.env_secret_prefix || defaultPrefix).replace(/[^A-Z0-9_]/gi, '').toUpperCase();
+    this.accessKey = (
+      process.env[`${prefix}_ACCESS_KEY_ID`] ||
+      (provider.provider_type === 'r2_bucket' ? process.env.R2_ACCESS_KEY_ID : process.env.S3_ACCESS_KEY_ID) ||
+      ''
+    ).trim();
+    this.secretKey = (
+      process.env[`${prefix}_SECRET_ACCESS_KEY`] ||
+      (provider.provider_type === 'r2_bucket' ? process.env.R2_SECRET_ACCESS_KEY : process.env.S3_SECRET_ACCESS_KEY) ||
+      ''
+    ).trim();
+    this.endpoint = (
+      provider.endpoint_url ||
+      process.env[`${prefix}_ENDPOINT`] ||
+      (provider.provider_type === 'r2_bucket' ? process.env.R2_ENDPOINT : process.env.S3_ENDPOINT) ||
+      ''
+    )
+      .trim()
+      .replace(/\/$/, '');
     this.region = (provider.region || process.env[`${prefix}_REGION`] || 'auto').trim();
     this.bucket = provider.root_path_or_bucket.trim();
 
     if (!this.endpoint || !this.bucket || !this.accessKey || !this.secretKey) {
       throw new Error(
-        `S3-compatible storage requires endpoint URL, bucket, and server env secrets (${prefix}_ACCESS_KEY_ID & ${prefix}_SECRET_ACCESS_KEY).`
+        `S3/R2 storage requires endpoint URL, bucket, and server env secrets (${prefix}_ACCESS_KEY_ID & ${prefix}_SECRET_ACCESS_KEY).`
       );
     }
     const parsed = new URL(this.endpoint);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new Error('S3 endpoint URL must use http or https.');
+      throw new Error('S3/R2 endpoint URL must use http or https.');
     }
     const hostLower = parsed.hostname.toLowerCase();
     if (
@@ -233,13 +249,22 @@ class S3CompatibleAdapter implements StorageProviderAdapter {
       hostLower.startsWith('10.') ||
       hostLower.startsWith('192.168.')
     ) {
-      throw new Error('S3 endpoint cannot point to private or link-local metadata addresses.');
+      throw new Error('S3/R2 endpoint cannot point to private or link-local metadata addresses.');
     }
   }
 
-  private signRequest(method: string, objectKey: string, payloadHash: string, contentType?: string) {
-    const cleanKey = sanitizeObjectKey(objectKey);
-    const targetUrl = new URL(`${this.endpoint}/${encodeURIComponent(this.bucket)}/${cleanKey.split('/').map(encodeURIComponent).join('/')}`);
+  private signRequest(method: string, objectKey: string, payloadHash: string, contentType?: string, queryParams?: URLSearchParams) {
+    const cleanKey = objectKey ? sanitizeObjectKey(objectKey) : '';
+    const baseTarget = cleanKey
+      ? `${this.endpoint}/${encodeURIComponent(this.bucket)}/${cleanKey.split('/').map(encodeURIComponent).join('/')}`
+      : `${this.endpoint}/${encodeURIComponent(this.bucket)}`;
+    const targetUrl = new URL(baseTarget);
+    if (queryParams) {
+      const sortedKeys = Array.from(queryParams.keys()).sort();
+      for (const k of sortedKeys) {
+        targetUrl.searchParams.set(k, queryParams.get(k) || '');
+      }
+    }
     const now = new Date();
     const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
     const dateStamp = amzDate.slice(0, 8);
@@ -257,7 +282,11 @@ class S3CompatibleAdapter implements StorageProviderAdapter {
 
     const canonicalHeaders = headerEntries.map(([k, v]) => `${k}:${v}\n`).join('');
     const signedHeaders = headerEntries.map(([k]) => k).join(';');
-    const canonicalRequest = [method, targetUrl.pathname, '', canonicalHeaders, signedHeaders, payloadHash].join('\n');
+    const canonicalQuery = Array.from(targetUrl.searchParams.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join('&');
+    const canonicalRequest = [method, targetUrl.pathname, canonicalQuery, canonicalHeaders, signedHeaders, payloadHash].join('\n');
     const credentialScope = `${dateStamp}/${this.region}/s3/aws4_request`;
     const stringToSign = [
       'AWS4-HMAC-SHA256',
@@ -314,8 +343,32 @@ class S3CompatibleAdapter implements StorageProviderAdapter {
     await fetch(signed.url, { method: 'DELETE', headers: signed.headers });
   }
 
-  async listObjects(): Promise<Array<{ objectKey: string; sizeBytes: number }>> {
-    return [];
+  async listObjects(prefix = ''): Promise<Array<{ objectKey: string; sizeBytes: number }>> {
+    const emptyHash = crypto.createHash('sha256').update('').digest('hex');
+    const results: Array<{ objectKey: string; sizeBytes: number }> = [];
+    let continuationToken = '';
+    for (let page = 0; page < 25; page++) {
+      const qs = new URLSearchParams({ 'list-type': '2' });
+      if (prefix) qs.set('prefix', sanitizeObjectKey(prefix));
+      if (continuationToken) qs.set('continuation-token', continuationToken);
+      const signed = this.signRequest('GET', '', emptyHash, undefined, qs);
+      const res = await fetch(signed.url, { method: 'GET', headers: signed.headers });
+      if (!res.ok) break;
+      const xml = await res.text();
+      const contentsBlocks = xml.match(/<Contents>[\s\S]*?<\/Contents>/g) || [];
+      for (const blk of contentsBlocks) {
+        const keyMatch = blk.match(/<Key>([^<]+)<\/Key>/);
+        const sizeMatch = blk.match(/<Size>(\d+)<\/Size>/);
+        if (keyMatch?.[1]) {
+          results.push({ objectKey: keyMatch[1], sizeBytes: Number(sizeMatch?.[1] || 0) });
+        }
+      }
+      const truncated = /<IsTruncated>true<\/IsTruncated>/i.test(xml);
+      const nextToken = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/)?.[1] || '';
+      if (!truncated || !nextToken) break;
+      continuationToken = nextToken;
+    }
+    return results;
   }
 
   async healthCheck(): Promise<StorageHealthResult> {
@@ -323,9 +376,9 @@ class S3CompatibleAdapter implements StorageProviderAdapter {
       const probeKey = `.skillvault_probe_${Date.now()}`;
       const put = await this.putObject(probeKey, Buffer.from('skillvault-probe'), 'text/plain');
       await this.deleteObject(probeKey);
-      return { ok: put.verified, writable: true, message: `S3-compatible bucket "${this.bucket}" verified.` };
+      return { ok: put.verified, writable: true, message: `S3/R2 bucket "${this.bucket}" verified.` };
     } catch (err: any) {
-      return { ok: false, writable: false, message: err?.message || 'S3 health check failed' };
+      return { ok: false, writable: false, message: err?.message || 'S3/R2 health check failed' };
     }
   }
 }
@@ -334,7 +387,7 @@ export function createStorageAdapter(provider: StorageProviderRecord): StoragePr
   if (provider.provider_type === 'local_vault' || provider.provider_type === 'secondary_local') {
     return new LocalFilesystemAdapter(provider);
   }
-  if (provider.provider_type === 's3_compatible') {
+  if (provider.provider_type === 's3_compatible' || provider.provider_type === 'r2_bucket') {
     return new S3CompatibleAdapter(provider);
   }
   throw new Error(`Unsupported storage provider type: ${provider.provider_type}`);

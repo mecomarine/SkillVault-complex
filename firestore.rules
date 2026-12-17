@@ -122,7 +122,7 @@ service cloud.firestore {
         data.docUid is string && data.docUid == docId && isValidId(data.docUid) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
         data.categorySlug is string && data.categorySlug.size() >= 1 && data.categorySlug.size() <= 100 &&
-        data.fileFormat in ['pdf', 'docx', 'txt', 'md', 'json'] &&
+        data.fileFormat in ['pdf', 'docx', 'doc', 'txt', 'md', 'json'] &&
         data.firebaseStoragePath is string && data.firebaseStoragePath.size() >= 1 && data.firebaseStoragePath.size() <= 320 &&
         data.firebaseDownloadUrl is string && data.firebaseDownloadUrl.size() <= 1024 &&
         data.fileSizeBytes is number && data.fileSizeBytes >= 0 &&

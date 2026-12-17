@@ -13,6 +13,7 @@ import { CAT_09_COMMUNICATION_SPECS } from './topics/cat-09-communication.ts';
 import { CAT_10_CREATIVE_SPECS } from './topics/cat-10-creative.ts';
 import { CAT_11_LIFESTYLE_SPECS } from './topics/cat-11-lifestyle.ts';
 import { CAT_WEALTH_STORIES_SPECS } from './topics/cat-wealth-stories.ts';
+import { MASTER_SERIES_SPECS } from './topics/master-series.ts';
 
 /**
  * Duplicate guides identified in the original 50-guide audit:
@@ -171,6 +172,7 @@ const ALL_NEW_TOPIC_SPECS: BookTopicSpec[] = [
   ...CAT_10_CREATIVE_SPECS,
   ...CAT_11_LIFESTYLE_SPECS,
   ...CAT_WEALTH_STORIES_SPECS,
+  ...MASTER_SERIES_SPECS,
 ];
 
 const EXPANDED_BLUEPRINTS: GuideBlueprint[] = ALL_NEW_TOPIC_SPECS.map((spec) =>

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
   reset_token_hash TEXT,
   reset_token_expires_at TEXT,
   reader_prefs_json TEXT NOT NULL DEFAULT '{"theme":"light","font_size":18,"line_height":1.75}',
+  firebase_uid TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -93,6 +94,13 @@ CREATE TABLE IF NOT EXISTS products (
   is_free INTEGER NOT NULL DEFAULT 0,
   disclaimer TEXT NOT NULL DEFAULT '',
   references_json TEXT NOT NULL DEFAULT '[]',
+  deleted_at TEXT,
+  deleted_by TEXT NOT NULL DEFAULT '',
+  deleted_reason TEXT NOT NULL DEFAULT '',
+  publisher_user_id INTEGER,
+  publisher_status TEXT NOT NULL DEFAULT 'approved',
+  firebase_storage_path TEXT NOT NULL DEFAULT '',
+  firebase_download_url TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -313,6 +321,9 @@ CREATE TABLE IF NOT EXISTS documents (
   duplicate_of_doc_id INTEGER,
   is_archived INTEGER NOT NULL DEFAULT 0,
   is_missing INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
+  deleted_by TEXT NOT NULL DEFAULT '',
+  deleted_reason TEXT NOT NULL DEFAULT '',
   last_verified_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -594,6 +605,8 @@ CREATE TABLE IF NOT EXISTS backup_jobs (
   file_count INTEGER NOT NULL DEFAULT 0,
   total_size_bytes INTEGER NOT NULL DEFAULT 0,
   verified_ok INTEGER NOT NULL DEFAULT 0,
+  encrypted INTEGER NOT NULL DEFAULT 0,
+  verification_report_json TEXT NOT NULL DEFAULT '{}',
   error_message TEXT,
   created_by TEXT NOT NULL DEFAULT 'admin',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -642,14 +655,56 @@ CREATE TABLE IF NOT EXISTS content_reports (
   resolved_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS managed_documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  doc_uid TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  category_slug TEXT NOT NULL DEFAULT 'general-documents',
+  file_format TEXT NOT NULL DEFAULT 'txt',
+  mime_type TEXT NOT NULL DEFAULT 'text/plain',
+  original_filename TEXT NOT NULL,
+  storage_rel_path TEXT NOT NULL,
+  editable_text_content TEXT NOT NULL DEFAULT '',
+  can_edit_inline INTEGER NOT NULL DEFAULT 0,
+  file_size_bytes INTEGER NOT NULL DEFAULT 0,
+  sha256 TEXT NOT NULL DEFAULT '',
+  publication_status TEXT NOT NULL DEFAULT 'published',
+  is_deleted INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
+  deleted_by TEXT NOT NULL DEFAULT '',
+  created_by_user_id INTEGER,
+  firebase_storage_path TEXT NOT NULL DEFAULT '',
+  firebase_download_url TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS managed_document_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  managed_document_id INTEGER NOT NULL,
+  version_number INTEGER NOT NULL DEFAULT 1,
+  original_filename TEXT NOT NULL,
+  archive_rel_path TEXT NOT NULL,
+  file_size_bytes INTEGER NOT NULL DEFAULT 0,
+  sha256 TEXT NOT NULL DEFAULT '',
+  change_note TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT 'admin',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (managed_document_id) REFERENCES managed_documents(id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_products_pub_cat ON products(publication_status, category_slug, guide_number);
 CREATE INDEX IF NOT EXISTS idx_products_subcat ON products(subcategory);
 CREATE INDEX IF NOT EXISTS idx_products_format ON products(product_format);
 CREATE INDEX IF NOT EXISTS idx_products_featured ON products(is_featured, guide_number);
 CREATE INDEX IF NOT EXISTS idx_products_archived ON products(is_archived);
+CREATE INDEX IF NOT EXISTS idx_products_deleted ON products(deleted_at);
 CREATE INDEX IF NOT EXISTS idx_documents_uid ON documents(doc_uid);
 CREATE INDEX IF NOT EXISTS idx_documents_sha ON documents(sha256);
 CREATE INDEX IF NOT EXISTS idx_documents_shelf ON documents(folder_shelf);
+CREATE INDEX IF NOT EXISTS idx_managed_docs_status ON managed_documents(is_deleted, publication_status, file_format);
+CREATE INDEX IF NOT EXISTS idx_managed_docs_uid ON managed_documents(doc_uid);
 CREATE INDEX IF NOT EXISTS idx_extracted_text_prod_page ON extracted_text(product_id, page_number);
 CREATE INDEX IF NOT EXISTS idx_ledger_entries_tx ON ledger_entries(tx_ref);
 CREATE INDEX IF NOT EXISTS idx_ledger_entries_aff ON ledger_entries(affiliate_id, account_code);

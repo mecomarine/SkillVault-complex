@@ -25,6 +25,8 @@ const TABLES_IN_ORDER = [
   'products',
   'documents',
   'document_versions',
+  'managed_documents',
+  'managed_document_versions',
   'storage_objects',
   'extracted_text',
   'universities',

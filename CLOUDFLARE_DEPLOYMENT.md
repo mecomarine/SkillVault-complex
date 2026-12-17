@@ -15,12 +15,15 @@ SkillVault supports **dual-runtime operation**:
 
 ## 1. GitHub Repository Setup
 
-`.gitignore` automatically excludes `data/`, `storage/`, `storage_mirrors/`, `.env*` (except `.env.example`), `.wrangler/`, and generated D1 dump files so binaries and secrets never enter GitHub.
+`.gitignore` excludes `data/`, `storage/`, `storage_mirrors/`, `.env*` (except `.env.example`), `.wrangler/`, and generated D1 dump files (`seed-export-part-*.sql`) so binary PDFs and secrets are never leaked or bloated inside GitHub.
+**Important**: Because `storage/` and `data/` are NOT committed to GitHub, always transfer the library using:
+1. `npm run vault:export` (full portable ZIP + SHA-256 manifest + database/relationships export), OR
+2. Admin Central Vault -> **Migrate to Cloudflare R2** (`VAULT_BUCKET`) + `npx tsx cloudflare/d1/export-sqlite-to-d1.ts`.
 
 ```bash
 git init
 git add .
-git commit -m "Prepare SkillVault for Cloudflare Pages, D1, and Firebase"
+git commit -m "Prepare SkillVault for Cloudflare Pages, D1, R2, and Firebase"
 git branch -M main
 git remote add origin https://github.com/<your-org>/skillvault.git
 git push -u origin main
@@ -44,7 +47,7 @@ git push -u origin main
    ```bash
    npx wrangler d1 execute skillvault-db --remote --file=cloudflare/d1/schema.sql
    ```
-5. Export your existing local 800+ book library & records from `data/skillvault.db` and import into D1:
+5. Export your existing local book library, document vault & records from `data/skillvault.db` and import into D1:
    ```bash
    npx tsx cloudflare/d1/export-sqlite-to-d1.ts
    # Then execute each generated cloudflare/d1/seed-export-part-*.sql file:
@@ -55,15 +58,18 @@ git push -u origin main
 
 ---
 
-## 3. Firebase Storage & Firestore Setup
+## 3. Cloudflare R2 & Firebase Storage Setup
 
-1. SkillVault's primary cloud asset bucket is `ageless-being-j4cnq.firebasestorage.app` (configured in `firebase-applet-config.json` and `wrangler.toml`).
-2. Assets uploaded via the Admin Dashboard (`PDF Library Management` and `Document Library Management`) mirror to:
-   - `vault/pdfs/<slug>.pdf`
-   - `vault/documents/<doc_uid>_<filename>`
-   - `BOOK_COVERS/<filename>` / `DIGITAL_BOOKS/<slug>.json`
-3. Deploy Firestore rules with `firestore.rules` and publish `storage.rules` in **Firebase Console -> Storage -> Rules**.
-4. For **Cloudflare Pages Functions**, keep `ADMIN_PASSCODE`, `SESSION_SECRET`, `BACKUP_ENCRYPTION_KEY`, and `PAYSTACK_*_SECRET_KEY` configured in Cloudflare Pages Secrets so Admin authentication, signed Firebase PDF proxy downloads, and Paystack webhooks work on the Edge runtime.
+SkillVault Edge Functions (`functions/api/[[path]].ts`) read PDFs, digital manuscripts, and covers from **Cloudflare R2 (`VAULT_BUCKET`) first** (if bound) and automatically fall back to **Firebase Storage (`ageless-being-j4cnq.firebasestorage.app`)**:
+
+1. **Cloudflare R2 (Recommended for zero-egress Cloudflare delivery)**:
+   - Create an R2 bucket (e.g. `skillvault-library`).
+   - Uncomment `[[r2_buckets]]` (`binding = "VAULT_BUCKET"`) in `wrangler.toml` or bind `VAULT_BUCKET` in **Pages -> Settings -> Functions -> Bindings**.
+   - Create an R2 S3 API Token and set `R2_VAULT_ACCESS_KEY_ID` and `R2_VAULT_SECRET_ACCESS_KEY` in server `.env`/Secrets, then register the `Cloudflare R2 Object Bucket` provider in **Admin -> Central Vault** and click **Copy & Verify Objects** (preserves all local originals and SHA-256 verifies every object).
+2. **Firebase Storage & Firestore**:
+   - Primary Firebase bucket: `ageless-being-j4cnq.firebasestorage.app` (`firebase-applet-config.json`).
+   - Deploy `firestore.rules` and `storage.rules` in Firebase Console.
+3. Keep `ADMIN_PASSCODE`, `SESSION_SECRET`, `BACKUP_ENCRYPTION_KEY`, and `PAYSTACK_*_SECRET_KEY` configured in Cloudflare Pages Secrets so Admin authentication, signed PDF downloads, and Paystack webhooks work on the Edge runtime.
 
 ---
 

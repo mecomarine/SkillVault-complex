@@ -73,6 +73,15 @@ export const SiteLayout: React.FC<HeaderFooterProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => navigate('/documents')}
+              className={`whitespace-nowrap shrink-0 transition-colors hover:text-[#111B2E] ${
+                currentPath === '/documents' ? 'text-[#0D7A5F] underline underline-offset-8' : ''
+              }`}
+            >
+              Workbooks &amp; Docs
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/#guides')}
               className="whitespace-nowrap shrink-0 transition-colors hover:text-[#111B2E]"
             >
@@ -187,6 +196,9 @@ export const SiteLayout: React.FC<HeaderFooterProps> = ({
               <button type="button" onClick={() => navigate('/digital-books')} className="py-2 text-left hover:text-[#0D7A5F]">
                 Digital Books
               </button>
+              <button type="button" onClick={() => navigate('/documents')} className="py-2 text-left hover:text-[#0D7A5F]">
+                Workbooks &amp; Docs
+              </button>
               <button type="button" onClick={() => navigate('/#guides')} className="py-2 text-left hover:text-[#0D7A5F]">
                 Core Guides
               </button>
@@ -262,7 +274,8 @@ export const SiteLayout: React.FC<HeaderFooterProps> = ({
           <div>
             <p className="font-display text-lg font-bold tracking-tight text-[#111B2E]">{brandName}</p>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-[#4A5568]">
-              {(catalogCounts?.published ?? 805).toLocaleString()} verified downloadable PDF manuals and online readable digital editions built for real-world execution worldwide.
+              {(catalogCounts?.published ?? 859).toLocaleString()} verified PDF manuals and online digital editions
+              {catalogCounts?.standaloneDocuments ? ` plus ${catalogCounts.standaloneDocuments} downloadable workbooks & templates` : ''} built for real-world execution worldwide.
             </p>
           </div>
 
@@ -279,6 +292,11 @@ export const SiteLayout: React.FC<HeaderFooterProps> = ({
               <li>
                 <button type="button" onClick={() => navigate('/digital-books')} className="hover:text-[#0D7A5F]">
                   Online Digital Books
+                </button>
+              </li>
+              <li>
+                <button type="button" onClick={() => navigate('/documents')} className="hover:text-[#0D7A5F]">
+                  Workbooks, Templates &amp; Docs
                 </button>
               </li>
               <li>

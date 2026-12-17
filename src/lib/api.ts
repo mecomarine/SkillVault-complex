@@ -666,7 +666,7 @@ export async function createAdminDocument(payload: {
   description?: string;
   categorySlug?: string;
   publicationStatus?: 'published' | 'draft';
-  fileFormat?: 'pdf' | 'docx' | 'txt' | 'md' | 'json';
+  fileFormat?: 'pdf' | 'docx' | 'doc' | 'txt' | 'md' | 'json';
   filename?: string;
   fileBase64?: string;
   textContent?: string;
@@ -819,3 +819,78 @@ export async function linkAdminDocumentFirebase(
     }
   );
 }
+
+export async function fetchPublicDocuments(params: {
+  page?: number;
+  limit?: number;
+  format?: string;
+  category?: string;
+  search?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.format && params.format !== 'all') qs.set('format', params.format);
+  if (params.category && params.category !== 'all') qs.set('category', params.category);
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  return apiRequest<{
+    items: import('../types.ts').ManagedDocumentItem[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    formatStats: Array<{ file_format: string; count: number }>;
+  }>(`/api/documents?${qs.toString()}`);
+}
+
+export async function previewPublicDocument(docUid: string) {
+  return apiRequest<{
+    document: import('../types.ts').ManagedDocumentItem & { fileExists: boolean };
+    previewExcerpt: string;
+  }>(`/api/documents/${encodeURIComponent(docUid)}/preview`);
+}
+
+export async function downloadMemberDocument(docUid: string, filename: string): Promise<void> {
+  return downloadProtectedBlob(`/api/documents/${encodeURIComponent(docUid)}/download`, filename, false);
+}
+
+export async function fetchAffiliateCatalog(params: {
+  page?: number;
+  limit?: number;
+  category?: string;
+  search?: string;
+}) {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.limit) qs.set('limit', String(params.limit));
+  if (params.category && params.category !== 'all') qs.set('category', params.category);
+  if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+  return apiRequest<{
+    items: Array<
+      Product & {
+        commission_pct: number;
+        estimated_commission_ngn: number;
+        referral_path: string;
+      }
+    >;
+    total: number;
+    page: number;
+    totalPages: number;
+    commissionPct: number;
+    referralCode: string | null;
+  }>(`/api/affiliate/catalog?${qs.toString()}`);
+}
+
+export async function createAdminCategory(payload: { name: string; description: string; coverImage?: string }) {
+  return apiRequest<{ category: import('../types.ts').Category }>('/api/admin/categories', {
+    method: 'POST',
+    isAdmin: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function downloadAdminInventory(format: 'csv' | 'json'): Promise<void> {
+  const filename = format === 'json' ? 'skillvault-catalog-inventory.json' : 'skillvault-catalog-inventory.csv';
+  return downloadProtectedBlob(`/api/admin/vault/export-inventory?format=${format}`, filename, true);
+}
+

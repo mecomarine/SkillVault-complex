@@ -128,6 +128,8 @@ export interface Product {
   is_scanned?: boolean;
   ocr_status?: string;
   vault_sha256?: string;
+  purchases_count?: number;
+  downloads_count?: number;
   search_match?: { pageNumber: number; chapterLabel: string; snippet: string };
   created_at: string;
   updated_at: string;
@@ -307,6 +309,18 @@ export interface CatalogCounts {
   awaitingReview?: number;
   missingFilesCount: number;
   plannedLibraryTarget: number;
+  standaloneDocuments?: number;
+}
+
+export interface DownloadHistoryItem {
+  id: number;
+  access_method: string;
+  created_at: string;
+  product_id: number;
+  product_slug: string;
+  product_title: string;
+  pdf_filename?: string;
+  category_name?: string;
 }
 
 export interface PaginatedProductsResponse {
@@ -445,7 +459,7 @@ export interface VaultDocumentRecord {
 export interface StorageProviderItem {
   id: number;
   name: string;
-  provider_type: 'local_vault' | 'secondary_local' | 's3_compatible';
+  provider_type: 'local_vault' | 'secondary_local' | 's3_compatible' | 'r2_bucket';
   root_path_or_bucket: string;
   endpoint_url: string;
   region: string;
@@ -747,7 +761,7 @@ export interface ManagedDocumentItem {
   title: string;
   description: string;
   category_slug: string;
-  file_format: 'pdf' | 'docx' | 'txt' | 'md' | 'json';
+  file_format: 'pdf' | 'docx' | 'doc' | 'txt' | 'md' | 'json';
   mime_type: string;
   original_filename: string;
   storage_rel_path: string;

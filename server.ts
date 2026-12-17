@@ -4,7 +4,8 @@ import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { db, getSetting, setSetting } from './server/db.ts';
+import { db, getSetting, recordAuditLog, setSetting } from './server/db.ts';
+import { ensureEducationalWorkbooksSeeded } from './server/catalog/workbooks-seed.ts';
 import {
   ADMIN_SESSION_COOKIE,
   type AuthenticatedRequest,
@@ -377,24 +378,9 @@ function getOptionalUser(req: Request) {
 
 async function startServer() {
   ensureCatalogBatchesSeeded();
-  cleanupDuplicateCatalogRows();
-
-  // Only perform an automatic bootstrap sync if the database has zero published books
-  const publishedCountRow = db
-    .prepare(`SELECT COUNT(*) as cnt FROM products WHERE ${PUBLISHED_FILTER_SQL}`)
-    .get() as { cnt: number };
-  if ((publishedCountRow?.cnt || 0) === 0) {
-    console.log('[SkillVault] Database empty; syncing initial batch...');
-    await syncCatalogBatch(1, false);
-  }
-
   ensureVaultDirectoryStructure();
   ensureDefaultStorageProvider();
-  ensureUniversityCurriculumSeeded();
   markInterruptedExportJobsOnBoot();
-  reconcileVaultInventory(false);
-  backfillHistoricalLedgerEntries();
-  startBackupScheduler();
 
   const app = express();
   app.set('trust proxy', 1);
@@ -632,6 +618,10 @@ async function startServer() {
       ).map((r) => r.product_id);
     }
 
+    const managedDocsRow = db
+      .prepare("SELECT COUNT(*) as cnt FROM managed_documents WHERE is_deleted = 0 AND publication_status = 'published'")
+      .get() as { cnt: number };
+
     res.json({
       categories,
       products: featuredProducts,
@@ -645,6 +635,7 @@ async function startServer() {
         pdfOnlyCount: Number(agg.pdf_only || 0),
         digitalOnlyCount: Number(agg.digital_only || 0),
         bothFormatsCount: Number(agg.both_formats || 0),
+        standaloneDocuments: Number(managedDocsRow?.cnt || 0),
         awaitingReview: Number(agg.awaiting_review || 0),
         missingFilesCount: Number(agg.missing_files || 0),
         wealthStoriesCount: wealthStories.length,
@@ -1308,7 +1299,30 @@ async function startServer() {
         product: serializeProduct(r, true),
       }));
 
-    res.json({ items, savedProducts, orders, recentlyViewed });
+    const downloadHistory = db
+      .prepare(`
+        SELECT dal.id, dal.access_method, dal.created_at, p.id as product_id, p.slug as product_slug,
+               p.title as product_title, p.pdf_filename, p.category_name
+        FROM document_access_logs dal
+        JOIN products p ON p.id = dal.product_id
+        WHERE dal.user_id = ?
+        ORDER BY dal.created_at DESC
+        LIMIT 50
+      `)
+      .all(req.user!.id);
+
+    const standaloneDocsRow = db
+      .prepare("SELECT COUNT(*) as cnt FROM managed_documents WHERE is_deleted = 0 AND publication_status = 'published'")
+      .get() as { cnt: number };
+
+    res.json({
+      items,
+      savedProducts,
+      orders,
+      recentlyViewed,
+      downloadHistory,
+      standaloneDocumentsCount: Number(standaloneDocsRow?.cnt || 0),
+    });
   });
 
   app.post('/api/library/:productId/save', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -1773,6 +1787,21 @@ async function startServer() {
       return;
     }
 
+    const recentPending = db
+      .prepare(`
+        SELECT id, order_number FROM orders
+        WHERE user_id = ? AND product_id = ? AND currency = ? AND payment_status = 'pending'
+          AND created_at >= datetime('now', '-15 seconds')
+        LIMIT 1
+      `)
+      .get(req.user!.id, product.id, currency) as { id: number; order_number: string } | undefined;
+    if (recentPending) {
+      res.status(409).json({
+        error: `Checkout order ${recentPending.order_number} was just initialized. Complete payment or retry in a few seconds.`,
+      });
+      return;
+    }
+
     const rates = getCustomCurrencyRates();
     const priceInCurrency = getProductPriceInCurrency(serializeProduct(product), currency, rates);
     let discountPct = 0;
@@ -1924,9 +1953,14 @@ async function startServer() {
       });
       const pJson = (await pRes.json()) as any;
       if (!pRes.ok || !pJson?.status || pJson?.data?.status !== 'success') {
+        const paystackState = String(pJson?.data?.status || 'failed').toLowerCase();
+        const dbStatus = paystackState === 'abandoned' ? 'abandoned' : 'failed';
+        if (order.payment_status === 'pending') {
+          db.prepare("UPDATE orders SET payment_status = ? WHERE id = ?").run(dbStatus, order.id);
+        }
         res.status(400).json({
           verified: false,
-          status: pJson?.data?.status || 'failed',
+          status: dbStatus,
           error: pJson?.data?.gateway_response || pJson?.message || 'Payment not verified as successful by Paystack.',
         });
         return;
@@ -1934,6 +1968,9 @@ async function startServer() {
 
       const paidSubunits = Number(pJson.data.amount || 0);
       if (paidSubunits < Math.round(Number(order.amount) * 100) && String(pJson.data.currency) === order.currency) {
+        if (order.payment_status === 'pending') {
+          db.prepare("UPDATE orders SET payment_status = 'failed' WHERE id = ?").run(order.id);
+        }
         res.status(400).json({ verified: false, error: 'Verified payment amount is lower than order total.' });
         return;
       }
@@ -1943,6 +1980,65 @@ async function startServer() {
     } catch (err: any) {
       res.status(502).json({ error: err?.message || 'Failed to verify payment with Paystack.' });
     }
+  });
+
+  app.get('/api/affiliate/catalog', requireAuth, (req: AuthenticatedRequest, res) => {
+    const globalRate = Number(getSetting('affiliate_commission_pct', '30')) || 30;
+    const aff = db.prepare('SELECT referral_code, custom_commission_pct FROM affiliates WHERE user_id = ?').get(req.user!.id) as any;
+    const effectiveRate =
+      aff?.custom_commission_pct !== null && aff?.custom_commission_pct !== undefined
+        ? Number(aff.custom_commission_pct)
+        : globalRate;
+
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const category = String(req.query.category || 'all').trim();
+    const page = Math.max(1, Number(req.query.page || 1));
+    const limit = Math.min(60, Math.max(1, Number(req.query.limit || 24)));
+    const offset = (page - 1) * limit;
+
+    let where = `WHERE ${publishedFilter('p')} AND p.is_free = 0 AND p.price_ngn > 0`;
+    const params: any[] = [];
+    if (category && category !== 'all') {
+      where += ' AND p.category_slug = ?';
+      params.push(category);
+    }
+    if (search) {
+      where += ' AND (LOWER(p.title) LIKE ? OR LOWER(p.subtitle) LIKE ? OR LOWER(p.category_name) LIKE ? OR LOWER(p.subcategory) LIKE ?)';
+      const like = `%${search}%`;
+      params.push(like, like, like, like);
+    }
+
+    const totalRow = db.prepare(`SELECT COUNT(*) as total FROM products p ${where}`).get(...params) as { total: number };
+    const total = Number(totalRow?.total || 0);
+    const rows = db
+      .prepare(`
+        SELECT ${SUMMARY_SELECT_COLUMNS}
+        FROM products p
+        ${where}
+        ORDER BY p.is_featured DESC, p.guide_number DESC, p.id DESC
+        LIMIT ? OFFSET ?
+      `)
+      .all(...params, limit, offset) as any[];
+
+    const items = rows.map((r) => {
+      const s = serializeProduct(r, true);
+      const commissionNgn = Number(((Number(s.price_ngn) * effectiveRate) / 100).toFixed(0));
+      return {
+        ...s,
+        commission_pct: effectiveRate,
+        estimated_commission_ngn: commissionNgn,
+        referral_path: aff?.referral_code ? `/library/${s.slug}?ref=${encodeURIComponent(aff.referral_code)}` : `/library/${s.slug}`,
+      };
+    });
+
+    res.json({
+      items,
+      total,
+      page,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      commissionPct: effectiveRate,
+      referralCode: aff?.referral_code || null,
+    });
   });
 
   // =========================================================================
@@ -2420,7 +2516,15 @@ async function startServer() {
     const totalPages = Math.max(1, Math.ceil(total / limit));
 
     const rows = db
-      .prepare(`SELECT ${SUMMARY_SELECT_COLUMNS} FROM products p ${whereSql} ORDER BY p.guide_number ASC, p.id DESC LIMIT ? OFFSET ?`)
+      .prepare(`
+        SELECT ${SUMMARY_SELECT_COLUMNS},
+               (SELECT d.doc_uid FROM documents d WHERE d.product_id = p.id LIMIT 1) as doc_uid,
+               (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.payment_status = 'completed') as purchases_count,
+               (SELECT COUNT(*) FROM document_access_logs dal WHERE dal.product_id = p.id) as downloads_count
+        FROM products p ${whereSql}
+        ORDER BY p.guide_number ASC, p.id DESC
+        LIMIT ? OFFSET ?
+      `)
       .all(...params, limit, offset);
 
     const products = rows.map((r: any) => {
@@ -2429,6 +2533,9 @@ async function startServer() {
       const s = serializeProduct(r, true);
       return {
         ...s,
+        doc_uid: r.doc_uid || '',
+        purchases_count: Number(r.purchases_count || 0),
+        downloads_count: Number(r.downloads_count || 0),
         disk_exists: disk.exists,
         disk_verified: disk.verified,
         missing_file: !s.has_file,
@@ -2436,6 +2543,112 @@ async function startServer() {
     });
 
     res.json({ products, items: products, total, page, pageSize: limit, totalPages });
+  });
+
+  app.post('/api/admin/categories', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const name = String(req.body?.name || '').trim();
+    const description = String(req.body?.description || '').trim();
+    const coverImage = String(req.body?.coverImage || '/src/assets/images/cover_business_growth_1796315020818.jpg').trim();
+
+    if (name.length < 3 || description.length < 8) {
+      res.status(400).json({ error: 'Category name (min 3 chars) and description (min 8 chars) are required.' });
+      return;
+    }
+
+    const slug = slugifyTitle(name);
+    const existing = db.prepare('SELECT id FROM categories WHERE slug = ? OR LOWER(name) = LOWER(?)').get(slug, name);
+    if (existing) {
+      res.status(409).json({ error: 'A category with this name or slug already exists.' });
+      return;
+    }
+
+    const maxSort = db.prepare('SELECT COALESCE(MAX(sort_order), 0) as mx, COUNT(*) as cnt FROM categories').get() as { mx: number; cnt: number };
+    const nextCode = String.fromCharCode(65 + (Number(maxSort.cnt || 0) % 26));
+    const ins = db
+      .prepare('INSERT INTO categories (slug, code, name, description, cover_image, sort_order) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(slug, nextCode, name, description, coverImage, Number(maxSort.mx || 0) + 1);
+
+    const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(ins.lastInsertRowid));
+    recordAuditLog({
+      actorUserId: req.user?.id,
+      actorRole: req.user?.role || 'admin',
+      action: 'admin_category_created',
+      targetType: 'category',
+      targetId: slug,
+      details: { name },
+      ipAddress: req.ip,
+    });
+    res.status(201).json({ category: created });
+  });
+
+  app.get('/api/admin/products/:id/download', requireAdmin, (req, res) => {
+    const id = Number(req.params.id);
+    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as any;
+    if (!product || !product.pdf_filename) {
+      res.status(404).json({ error: 'PDF edition not found for this record.' });
+      return;
+    }
+    const filePath = resolveProductPdfPath(product);
+    if (!filePath || !fs.existsSync(filePath)) {
+      res.status(404).json({ error: 'PDF file missing on disk.' });
+      return;
+    }
+    const downloadName = path.basename(product.pdf_filename);
+    streamFileWithRange(req, res, filePath, 'application/pdf', `attachment; filename="${downloadName}"`);
+  });
+
+  app.get('/api/admin/vault/export-inventory', requireAdmin, (req, res) => {
+    const format = String(req.query.format || 'csv').toLowerCase();
+    const rows = db
+      .prepare(`
+        SELECT p.id, p.guide_number, p.slug, p.title, p.author, p.category_slug, p.category_name, p.subcategory,
+               p.product_format, p.price_ngn, p.price_usd, p.price_gbp, p.is_free, p.publication_status, p.quality_status,
+               p.pdf_filename, p.pdf_page_count, p.pdf_size_bytes, p.word_count,
+               (SELECT COUNT(*) FROM orders o WHERE o.product_id = p.id AND o.payment_status = 'completed') as purchases_count,
+               (SELECT COUNT(*) FROM document_access_logs dal WHERE dal.product_id = p.id) as downloads_count,
+               (SELECT d.doc_uid FROM documents d WHERE d.product_id = p.id LIMIT 1) as doc_uid
+        FROM products p
+        WHERE COALESCE(p.deleted_at, '') = ''
+        ORDER BY p.guide_number ASC, p.id ASC
+      `)
+      .all() as any[];
+
+    if (format === 'json') {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="skillvault-catalog-inventory.json"');
+      res.send(JSON.stringify({ exportedAt: new Date().toISOString(), count: rows.length, items: rows }, null, 2));
+      return;
+    }
+
+    const escapeCsv = (val: any) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const headers = [
+      'id',
+      'doc_uid',
+      'guide_number',
+      'slug',
+      'title',
+      'author',
+      'category_slug',
+      'category_name',
+      'subcategory',
+      'product_format',
+      'price_ngn',
+      'price_usd',
+      'price_gbp',
+      'publication_status',
+      'quality_status',
+      'pdf_page_count',
+      'word_count',
+      'purchases_count',
+      'downloads_count',
+    ];
+    const lines = [
+      headers.join(','),
+      ...rows.map((r) => headers.map((h) => escapeCsv(r[h])).join(',')),
+    ];
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="skillvault-catalog-inventory.csv"');
+    res.send(lines.join('\n'));
   });
 
   app.post('/api/admin/products', requireAdmin, async (req, res) => {
@@ -3343,6 +3556,9 @@ async function startServer() {
     const priceNgn = Math.max(0, Number(req.body?.priceNgn ?? 5000));
     const priceUsd = Math.max(0, Number(req.body?.priceUsd ?? 5));
     const priceGbp = Math.max(0, Number(req.body?.priceGbp ?? 4));
+    const productFormat = ['pdf_guide', 'digital_book', 'both'].includes(req.body?.productFormat)
+      ? req.body.productFormat
+      : 'both';
     const autoPublish = req.body?.autoPublish !== false;
 
     if (topic.length < 5) {
@@ -3383,17 +3599,78 @@ async function startServer() {
       const maxGuideRow = db.prepare('SELECT COALESCE(MAX(guide_number), 50) as mx FROM products').get() as { mx: number };
       const nextGuideNum = Number(maxGuideRow.mx) + 1;
 
-      const rendered = await renderGuidePdf({
+      const needsPdf = productFormat !== 'digital_book';
+      const needsDigital = productFormat !== 'pdf_guide';
+
+      let renderedFilename = '';
+      let sizeBytes = 0;
+      let pageCount = 0;
+      let sha256 = '';
+      let pdfOk = !needsPdf;
+      let pdfVerification: ReturnType<typeof verifyPdfOnDisk> | null = null;
+
+      if (needsPdf) {
+        const rendered = await renderGuidePdf({
+          slug,
+          guideNumber: nextGuideNum,
+          categoryCode: cat.code,
+          categoryName: cat.name,
+          author: 'SkillVault Editorial Studio',
+          manuscript,
+        });
+        renderedFilename = rendered.filename;
+        const v = verifyPdfOnDisk(rendered.filename);
+        pdfVerification = v;
+        pdfOk = v.verified;
+        sizeBytes = v.sizeBytes;
+        pageCount = v.pageCount;
+        sha256 = v.sha256;
+      }
+
+      const digitalFilename = `${slug}.json`;
+      const digitalPkg: DigitalBookPackage = {
+        epigraph: manuscript.subtitle || manuscript.title || topic,
+        introduction: manuscript.introduction || '',
+        chapters: (manuscript.chapters || []).map((c, idx) => ({
+          number: Number(c.number || idx + 1),
+          title: c.title,
+          summary: c.summary || '',
+          keyTakeaways: c.keyTakeaways || [],
+          paragraphs: (c.sections || []).flatMap((s) => s.paragraphs || []),
+          sections: (c.sections || []).map((s, sIdx) => ({
+            id: `ch-${idx + 1}-sec-${sIdx + 1}`,
+            heading: s.heading || `Section ${sIdx + 1}`,
+            paragraphs: s.paragraphs || [],
+            bulletPoints: s.bulletPoints,
+            checklist: s.checklist,
+            callout: s.callout,
+            table: s.table,
+          })),
+        })),
+        illustrativeCaseStudy: manuscript.illustrativeCaseStudy,
+        actionPlan30Days: manuscript.actionPlan30Days,
+        conclusion: manuscript.conclusion || '',
+        wordCount: 0,
+        readingMinutes: 10,
+      };
+      digitalPkg.wordCount = computeWordCountFromDigital(digitalPkg);
+      digitalPkg.readingMinutes = Math.max(5, Math.ceil(digitalPkg.wordCount / 220));
+      if (needsDigital) {
+        saveDigitalContentToDisk(digitalFilename, digitalPkg);
+      }
+
+      const validation = validateBookQuality({
         slug,
-        guideNumber: nextGuideNum,
-        categoryCode: cat.code,
-        categoryName: cat.name,
+        title: manuscript.title || topic,
+        description: manuscript.description || research.researchSummary,
+        productFormat: productFormat as any,
+        digitalReadingEnabled: needsDigital,
         manuscript,
+        digitalPkg: needsDigital ? digitalPkg : null,
+        pdfVerification,
       });
 
-      const v = verifyPdfOnDisk(rendered.filename);
-
-      const outline = manuscript.chapters.map((c) => ({
+      const outline = (manuscript.chapters || []).map((c) => ({
         number: c.number,
         title: c.title,
         summary: c.summary,
@@ -3403,16 +3680,21 @@ async function startServer() {
         .join('\n')
         .trim();
 
+      const filesReady = (needsPdf ? pdfOk : true) && (needsDigital ? digitalPkg.wordCount > 0 : true);
+      const pubStatus = filesReady && autoPublish ? 'published' : 'draft';
+      const qualityStatus = !filesReady ? 'Missing File' : validation.status;
+
       const prodRes = db
         .prepare(`
           INSERT INTO products (
-            guide_number, slug, title, subtitle, category_slug, category_name, description,
+            guide_number, slug, title, subtitle, category_slug, category_name, subcategory, description,
             what_you_learn, who_is_it_for, chapters_outline, sample_preview_text,
             price_ngn, price_usd, price_gbp, cover_image,
             pdf_filename, pdf_storage_path, pdf_size_bytes, pdf_page_count, pdf_sha256, pdf_verified,
-            publication_status, generation_status, upload_status, download_verified_at,
+            product_format, digital_filename, digital_content_json, digital_reading_enabled, word_count,
+            publication_status, generation_status, upload_status, quality_status, quality_report_json, download_verified_at,
             is_featured, is_free, disclaimer, references_json
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
         `)
         .run(
           nextGuideNum,
@@ -3421,6 +3703,7 @@ async function startServer() {
           manuscript.subtitle || '',
           cat.slug,
           cat.name,
+          'AI Studio Releases',
           manuscript.description || research.researchSummary,
           JSON.stringify(manuscript.whatYouLearn || []),
           JSON.stringify(manuscript.whoIsItFor || []),
@@ -3430,16 +3713,23 @@ async function startServer() {
           priceUsd,
           priceGbp,
           cat.cover_image,
-          rendered.filename,
-          `storage/pdfs/${rendered.filename}`,
-          v.sizeBytes,
-          v.pageCount,
-          v.sha256,
-          v.verified ? 1 : 0,
-          v.verified && autoPublish ? 'published' : 'draft',
-          v.verified ? 'completed' : 'failed',
-          v.verified ? 'uploaded' : 'failed',
-          v.verified ? new Date().toISOString() : null,
+          renderedFilename,
+          renderedFilename ? `storage/pdfs/${renderedFilename}` : '',
+          sizeBytes,
+          pageCount,
+          sha256,
+          pdfOk ? 1 : 0,
+          productFormat,
+          needsDigital ? digitalFilename : '',
+          needsDigital ? JSON.stringify(digitalPkg) : '',
+          needsDigital ? 1 : 0,
+          digitalPkg.wordCount,
+          pubStatus,
+          filesReady ? 'completed' : 'failed',
+          filesReady ? 'uploaded' : 'failed',
+          qualityStatus,
+          JSON.stringify(validation.report),
+          filesReady ? new Date().toISOString() : null,
           priceNgn === 0 ? 1 : 0,
           manuscript.disclaimer || '',
           JSON.stringify(manuscript.references || research.keySources || [])
@@ -3450,12 +3740,13 @@ async function startServer() {
         UPDATE generation_jobs
         SET product_id = ?, title = ?, stage = 'verified', status = 'completed', progress_pct = 100, pdf_filename = ?, updated_at = datetime('now')
         WHERE id = ?
-      `).run(productId, manuscript.title || topic, rendered.filename, jobId);
+      `).run(productId, manuscript.title || topic, renderedFilename || digitalFilename, jobId);
 
       syncProductToVault(productId, { changeNote: 'AI PDF Studio generation', actor: 'admin', createNewVersion: true });
       const product = db.prepare('SELECT * FROM products WHERE id = ?').get(productId);
       res.status(201).json({
         jobId,
+        validation,
         product: serializeProduct(product),
       });
     } catch (err: any) {
@@ -3844,16 +4135,27 @@ async function startServer() {
   app.listen(port, '0.0.0.0', () => {
     console.log(`[SkillVault] Server listening on http://0.0.0.0:${port}`);
 
-    // Auto-complete any remaining catalog batches in background on fresh or partial DB boots
-    const incompleteBatchRow = db
-      .prepare("SELECT COUNT(*) as cnt FROM catalog_batches WHERE status != 'completed' OR completed_books < total_books")
-      .get() as { cnt: number };
-    const totalPublishedRow = db
-      .prepare(`SELECT COUNT(*) as cnt FROM products WHERE ${PUBLISHED_FILTER_SQL}`)
-      .get() as { cnt: number };
+    setTimeout(async () => {
+      try {
+        cleanupDuplicateCatalogRows();
+        ensureUniversityCurriculumSeeded();
+        await ensureEducationalWorkbooksSeeded();
+        reconcileVaultInventory(false);
+        backfillHistoricalLedgerEntries();
+        startBackupScheduler();
+      } catch (bootErr) {
+        console.error('[SkillVault] Post-listen initialization warning:', bootErr);
+      }
 
-    if ((incompleteBatchRow?.cnt || 0) > 0 || (totalPublishedRow?.cnt || 0) < ALL_CATALOG_BOOKS.length) {
-      setTimeout(() => {
+      // Auto-complete any missing or remaining catalog batches in background on fresh or partial DB boots
+      const incompleteBatchRow = db
+        .prepare("SELECT COUNT(*) as cnt FROM catalog_batches WHERE status != 'completed' OR completed_books < total_books")
+        .get() as { cnt: number };
+      const totalPublishedRow = db
+        .prepare(`SELECT COUNT(*) as cnt FROM products WHERE ${PUBLISHED_FILTER_SQL}`)
+        .get() as { cnt: number };
+
+      if ((incompleteBatchRow?.cnt || 0) > 0 || (totalPublishedRow?.cnt || 0) < ALL_CATALOG_BOOKS.length) {
         syncRemainingCatalogBatches()
           .then((summary) => {
             if (summary.batchesRun > 0) {
@@ -3866,8 +4168,8 @@ async function startServer() {
           .catch((err) => {
             console.error('[SkillVault] Background catalog completion warning:', err);
           });
-      }, 250);
-    }
+      }
+    }, 100);
   });
 }
 

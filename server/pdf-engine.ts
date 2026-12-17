@@ -211,7 +211,7 @@ export async function renderGuidePdf(input: PdfRenderInput): Promise<PdfRenderOu
     bufferPages: true,
     info: {
       Title: input.manuscript.title,
-      Author: 'SkillVault Editorial Publishing',
+      Author: input.author || 'SkillVault Editorial Publishing',
       Subject: input.categoryName,
       Keywords: `SkillVault, ${input.categoryName}, Digital Guide`,
       Creator: 'SkillVault Publishing Engine',
@@ -603,31 +603,34 @@ export async function renderGuidePdf(input: PdfRenderInput): Promise<PdfRenderOu
   // =========================================================================
   const totalPages = doc.bufferedPageRange().count;
 
-  // Fill TOC page
+  // Fill TOC page with dynamic row pitch so all entries fit cleanly without clipping
   doc.switchToPage(tocPageNumber);
   const origTocBottom = doc.page.margins.bottom;
   doc.page.margins.bottom = 0;
   let tocY = TOP_Y + 60;
+  const availableTocHeight = Math.max(240, PAGE_H - 72 - tocY);
+  const tocPitch = tocEntries.length > 0 ? Math.min(27, Math.max(16, Math.floor(availableTocHeight / tocEntries.length))) : 27;
+  const compactToc = tocPitch < 22;
   for (const entry of tocEntries) {
-    if (tocY > PAGE_H - 80) break;
+    if (tocY > PAGE_H - 58) break;
     const displayPage = entry.pageIndex + 1;
     doc.save();
-    doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(9.5).text(entry.label, MARGIN_X, tocY, { width: 26, lineBreak: false });
-    doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(10.5).text(entry.title, MARGIN_X + 32, tocY, {
+    doc.fillColor(COLORS.gold).font('Helvetica-Bold').fontSize(compactToc ? 8.5 : 9.5).text(entry.label, MARGIN_X, tocY, { width: 26, lineBreak: false });
+    doc.fillColor(COLORS.ink).font('Helvetica-Bold').fontSize(compactToc ? 9.5 : 10.5).text(entry.title, MARGIN_X + 32, tocY, {
       width: CONTENT_W - 84,
       goTo: entry.destName,
       lineBreak: false,
       ellipsis: true,
     });
-    doc.fillColor(COLORS.emeraldDeep).font('Helvetica-Bold').fontSize(10).text(String(displayPage), PAGE_W - MARGIN_X - 40, tocY, {
+    doc.fillColor(COLORS.emeraldDeep).font('Helvetica-Bold').fontSize(compactToc ? 9 : 10).text(String(displayPage), PAGE_W - MARGIN_X - 40, tocY, {
       width: 40,
       align: 'right',
       goTo: entry.destName,
       lineBreak: false,
     });
-    doc.moveTo(MARGIN_X, tocY + 18).lineTo(PAGE_W - MARGIN_X, tocY + 18).lineWidth(0.4).strokeColor(COLORS.border).stroke();
+    doc.moveTo(MARGIN_X, tocY + (compactToc ? 13 : 18)).lineTo(PAGE_W - MARGIN_X, tocY + (compactToc ? 13 : 18)).lineWidth(0.4).strokeColor(COLORS.border).stroke();
     doc.restore();
-    tocY += 27;
+    tocY += tocPitch;
   }
   doc.page.margins.bottom = origTocBottom;
 

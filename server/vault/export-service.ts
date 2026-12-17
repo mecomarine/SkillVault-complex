@@ -386,6 +386,7 @@ export async function runExportJob(jobUid: string, options: ExportOptions = {}):
       title: p.title,
       subtitle: p.subtitle,
       author: p.author,
+      description: p.description || '',
       category_slug: p.category_slug,
       category_name: p.category_name,
       subcategory: p.subcategory,
@@ -401,7 +402,11 @@ export async function runExportJob(jobUid: string, options: ExportOptions = {}):
       content_rights_status: p.content_rights_status || 'owned',
       edition: p.edition || '1st Edition',
       publication_year: p.publication_year || null,
+      cover_image: p.cover_image || '',
+      original_filename: p.original_filename || p.pdf_filename || '',
       pdf_filename: p.pdf_filename,
+      pdf_size_bytes: p.pdf_size_bytes || 0,
+      pdf_page_count: p.pdf_page_count || 0,
       pdf_sha256: p.pdf_sha256,
       digital_filename: p.digital_filename,
       word_count: p.word_count,
@@ -415,6 +420,49 @@ export async function runExportJob(jobUid: string, options: ExportOptions = {}):
       sizeBytes: fe.approxSize,
       sha256: fe.sha256,
     }));
+
+    // Export sanitized user-library relationships for complete_library transfers (excludes password hashes & secret tokens)
+    const relationshipsManifest =
+      scope === 'complete_library'
+        ? {
+            exportedAt: new Date().toISOString(),
+            users: db
+              .prepare(
+                'SELECT id, name, nickname, email, role, status, preferred_currency, email_verified, firebase_uid, reader_prefs_json, created_at FROM users ORDER BY id ASC'
+              )
+              .all(),
+            affiliates: db
+              .prepare(
+                'SELECT id, user_id, referral_code, country, bank_name, account_number, account_name, status, custom_commission_pct, total_clicks, created_at FROM affiliates ORDER BY id ASC'
+              )
+              .all(),
+            orders: db
+              .prepare(
+                'SELECT id, order_number, user_id, product_id, subscription_plan_id, amount, currency, base_amount_ngn, discount_code, discount_amount, payment_provider, payment_reference, payment_status, referral_code, affiliate_id, verified_at, created_at FROM orders ORDER BY id ASC'
+              )
+              .all(),
+            library_access: db
+              .prepare(
+                'SELECT id, user_id, product_id, order_id, granted_at, download_count, last_downloaded_at, is_saved, reading_progress_pct FROM library_access ORDER BY id ASC'
+              )
+              .all(),
+            saved_products: db
+              .prepare('SELECT id, user_id, product_id, created_at FROM saved_products ORDER BY id ASC')
+              .all(),
+            reading_progress: db
+              .prepare(
+                'SELECT id, user_id, product_slug, current_page, total_pages, status, updated_at FROM reading_progress ORDER BY id ASC'
+              )
+              .all(),
+            digital_bookmarks: db
+              .prepare(
+                'SELECT id, user_id, product_slug, chapter_index, section_id, note, excerpt, created_at FROM digital_bookmarks ORDER BY id ASC'
+              )
+              .all(),
+            subscription_plans: db.prepare('SELECT * FROM subscription_plans ORDER BY id ASC').all(),
+            user_subscriptions: db.prepare('SELECT * FROM user_subscriptions ORDER BY id ASC').all(),
+          }
+        : null;
 
     // Split into numbered volumes if total exceeds maxVolumeBytes
     const batches: Array<typeof fileEntries> = [];
@@ -457,11 +505,13 @@ export async function runExportJob(jobUid: string, options: ExportOptions = {}):
       `ZIP Volumes    : ${batches.length}`,
       '',
       'Directory Structure:',
-      '  PDFs/          - Original unmodified PDF books organized by subject shelf',
-      '  DIGITAL_BOOKS/ - Full interactive digital manuscripts (JSON)',
-      '  BOOK_COVERS/   - Custom uploaded cover images',
-      '  PREVIEWS/      - Pre-generated preview excerpts',
-      '  MANIFEST/      - books.json, documents.json, categories.json, authors.json, export_report.json',
+      '  PDFs/              - Original unmodified PDF books organized by subject shelf',
+      '  DIGITAL_BOOKS/     - Full interactive digital manuscripts (JSON)',
+      '  BOOK_COVERS/       - Custom uploaded cover images',
+      '  PREVIEWS/          - Pre-generated preview excerpts',
+      '  GENERAL_DOCUMENTS/ - Standalone Admin Document Library files',
+      '  VERSIONS/          - Preserved historical file revisions',
+      '  MANIFEST/          - books.json, documents.json, categories.json, authors.json, user_library_relationships.json, export_report.json',
       '',
       'All files include SHA-256 checksums in MANIFEST/documents.json and MANIFEST/export_report.json.',
     ].join('\n');
@@ -493,6 +543,12 @@ export async function runExportJob(jobUid: string, options: ExportOptions = {}):
       { zipPath: 'MANIFEST/README.txt', buffer: Buffer.from(readmeTxt, 'utf8') },
       { zipPath: 'MANIFEST/managed_documents.json', buffer: Buffer.from(JSON.stringify(managedDocsManifest, null, 2), 'utf8') },
     ];
+    if (relationshipsManifest) {
+      manifestJsonBuffers.push({
+        zipPath: 'MANIFEST/user_library_relationships.json',
+        buffer: Buffer.from(JSON.stringify(relationshipsManifest, null, 2), 'utf8'),
+      });
+    }
 
     const volumes: ExportManifestVolume[] = [];
     let totalZipSize = 0;

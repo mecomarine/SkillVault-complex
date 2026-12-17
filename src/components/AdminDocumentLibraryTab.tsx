@@ -361,13 +361,13 @@ export const AdminDocumentLibraryTab: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-[#0D7A5F]">
-              Multi-Format Document Repository (.PDF · .DOCX · .TXT · .MD · .JSON)
+              Multi-Format Document Repository (.PDF · .DOCX · .DOC · .TXT · .MD · .JSON)
             </p>
             <h2 className="font-display text-2xl font-bold text-[#111B2E]">
               Document Library Management ({total.toLocaleString()} {trashView ? 'in Trash' : 'Active Documents'})
             </h2>
             <p className="text-xs text-[#4A5568]">
-              Create or inline-edit Markdown, Text &amp; JSON documents, manage PDF &amp; DOCX files with version archiving, or export the repository.
+              Create or inline-edit Markdown, Text &amp; JSON documents, manage PDF, DOCX &amp; DOC files with version archiving, or export the repository.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -443,6 +443,7 @@ export const AdminDocumentLibraryTab: React.FC = () => {
             <option value="all">All Formats</option>
             <option value="pdf">.PDF</option>
             <option value="docx">.DOCX</option>
+            <option value="doc">.DOC</option>
             <option value="md">.MD</option>
             <option value="txt">.TXT</option>
             <option value="json">.JSON</option>
@@ -600,7 +601,7 @@ export const AdminDocumentLibraryTab: React.FC = () => {
           <form onSubmit={handleCreateOrUpload} className="w-full max-w-2xl rounded-2xl border border-[#E6DFD3] bg-white p-6 space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-[#F0EAE0] pb-3">
               <h3 className="font-display text-xl font-bold text-[#111B2E]">
-                {modalMode === 'create' ? 'Create Text / Markdown / JSON Document' : 'Upload Document (.PDF, .DOCX, .TXT, .MD, .JSON)'}
+                {modalMode === 'create' ? 'Create Text / Markdown / JSON Document' : 'Upload Document (.PDF, .DOCX, .DOC, .TXT, .MD, .JSON)'}
               </h3>
               <button type="button" onClick={() => setModalMode(null)}><X className="h-5 w-5" /></button>
             </div>
@@ -644,11 +645,11 @@ export const AdminDocumentLibraryTab: React.FC = () => {
               </div>
             ) : (
               <label className="flex cursor-pointer flex-col gap-1 rounded-xl border border-dashed border-[#0D7A5F] bg-[#EAF4F0]/50 p-4">
-                <span className="font-semibold text-[#0D7A5F] flex items-center gap-1.5"><FileText className="h-4 w-4" /> Choose File (.pdf, .docx, .txt, .md, .json)</span>
+                <span className="font-semibold text-[#0D7A5F] flex items-center gap-1.5"><FileText className="h-4 w-4" /> Choose File (.pdf, .docx, .doc, .txt, .md, .json)</span>
                 <span className="font-mono text-[11px] text-[#4A5568]">{upFilename || 'Max 50 MB'}</span>
                 <input
                   type="file"
-                  accept=".pdf,.docx,.txt,.md,.json,application/pdf,application/json,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                  accept=".pdf,.docx,.doc,.txt,.md,.json,application/pdf,application/json,text/plain,text/markdown,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   required
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
@@ -767,7 +768,7 @@ export const AdminDocumentLibraryTab: React.FC = () => {
                 <span className="font-mono text-[11px] text-[#4A5568] truncate">{repFilename || 'Choose replacement file...'}</span>
                 <input
                   type="file"
-                  accept=".pdf,.docx,.txt,.md,.json"
+                  accept=".pdf,.docx,.doc,.txt,.md,.json"
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
                     if (f) {

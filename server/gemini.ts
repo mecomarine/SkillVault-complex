@@ -1,5 +1,15 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
+function safeParseJson<T>(rawText: string): T {
+  const cleaned = String(rawText || '{}')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+  return JSON.parse(cleaned) as T;
+}
+
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -103,7 +113,7 @@ Requirements:
   });
 
   const raw = (response.text || '{}').trim();
-  return JSON.parse(raw);
+  return safeParseJson(raw);
 }
 
 export async function generateFullGuideManuscript(
@@ -220,5 +230,5 @@ Editorial Standards (CRITICAL):
   });
 
   const raw = (response.text || '{}').trim();
-  return JSON.parse(raw) as GeneratedGuideManuscript;
+  return safeParseJson<GeneratedGuideManuscript>(raw);
 }

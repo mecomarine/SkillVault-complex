@@ -4,7 +4,7 @@ import type { Express, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { db, recordAuditLog } from '../db.ts';
-import { type AuthenticatedRequest, requireAdmin, resolveConfinedPath } from '../security.ts';
+import { type AuthenticatedRequest, requireAdmin, requireAuth, resolveConfinedPath } from '../security.ts';
 import { COVER_STORAGE_DIR, PDF_STORAGE_DIR } from '../storage.ts';
 import {
   mapCategoryToVaultShelf,
@@ -62,11 +62,12 @@ function sanitizeDocFilename(raw: string, fallbackExt: string): string {
   return safe.toLowerCase().endsWith(`.${fallbackExt}`) ? safe : `${safe}.${fallbackExt}`;
 }
 
-type ManagedFormat = 'pdf' | 'docx' | 'txt' | 'md' | 'json';
+type ManagedFormat = 'pdf' | 'docx' | 'doc' | 'txt' | 'md' | 'json';
 
 const FORMAT_MIME: Record<ManagedFormat, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  doc: 'application/msword',
   txt: 'text/plain; charset=utf-8',
   md: 'text/markdown; charset=utf-8',
   json: 'application/json; charset=utf-8',
@@ -80,8 +81,8 @@ function detectAndValidateFormat(filename: string, requestedFormat: string | und
 } {
   const ext = path.extname(filename).replace('.', '').toLowerCase();
   const cand = (requestedFormat || ext || '').toLowerCase().trim() as ManagedFormat;
-  if (!['pdf', 'docx', 'txt', 'md', 'json'].includes(cand)) {
-    throw new Error('Unsupported document format. Allowed formats: .pdf, .docx, .txt, .md, .json');
+  if (!['pdf', 'docx', 'doc', 'txt', 'md', 'json'].includes(cand)) {
+    throw new Error('Unsupported document format. Allowed formats: .pdf, .doc, .docx, .txt, .md, .json');
   }
   if (buf.length === 0) {
     throw new Error('Document payload cannot be empty.');
@@ -102,6 +103,15 @@ function detectAndValidateFormat(filename: string, requestedFormat: string | und
       throw new Error('Uploaded DOCX failed ZIP/OOXML signature validation.');
     }
     return { format: 'docx', mimeType: FORMAT_MIME.docx, canEditInline: false, textContent: '' };
+  }
+
+  if (cand === 'doc') {
+    const isOle2 = buf.length >= 8 && buf[0] === 0xd0 && buf[1] === 0xcf && buf[2] === 0x11 && buf[3] === 0xe0;
+    const isRtf = buf.subarray(0, 5).toString('ascii') === '{\\rtf';
+    if (!isOle2 && !isRtf) {
+      throw new Error('Uploaded DOC failed legacy Word binary/RTF signature validation.');
+    }
+    return { format: 'doc', mimeType: FORMAT_MIME.doc, canEditInline: false, textContent: '' };
   }
 
   // Text-based editable formats: txt, md, json
@@ -1320,5 +1330,135 @@ export function registerPdfAndDocumentLibraryRoutes(app: Express): void {
       WHERE id = ?
     `).run(firebaseStoragePath, firebaseDownloadUrl, id);
     res.json({ ok: true, firebaseStoragePath, firebaseDownloadUrl });
+  });
+
+  // =========================================================================
+  // PUBLIC MEMBER ROUTES: WORKBOOKS, TEMPLATES & STANDALONE DOCUMENTS
+  // =========================================================================
+  app.get('/api/documents', (req, res) => {
+    const format = String(req.query.format || 'all').trim().toLowerCase();
+    const category = String(req.query.category || 'all').trim().toLowerCase();
+    const search = String(req.query.search || '').trim();
+    const page = Math.max(1, Number(req.query.page || 1));
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit || 24)));
+    const offset = (page - 1) * limit;
+
+    const where: string[] = ["is_deleted = 0 AND publication_status = 'published'"];
+    const params: any[] = [];
+    if (format !== 'all') {
+      where.push('file_format = ?');
+      params.push(format);
+    }
+    if (category !== 'all') {
+      where.push('LOWER(category_slug) = ?');
+      params.push(category);
+    }
+    if (search) {
+      const q = `%${search.toLowerCase()}%`;
+      where.push('(LOWER(title) LIKE ? OR LOWER(description) LIKE ? OR LOWER(doc_uid) LIKE ?)');
+      params.push(q, q, q);
+    }
+    const whereClause = `WHERE ${where.join(' AND ')}`;
+
+    const totalRow = db.prepare(`SELECT COUNT(*) as c FROM managed_documents ${whereClause}`).get(...params) as { c: number };
+    const total = Number(totalRow?.c || 0);
+    const rows = db
+      .prepare(`
+        SELECT id, doc_uid, title, description, category_slug, file_format, mime_type,
+               original_filename, file_size_bytes, sha256, can_edit_inline, created_at, updated_at
+        FROM managed_documents
+        ${whereClause}
+        ORDER BY category_slug ASC, doc_uid ASC
+        LIMIT ? OFFSET ?
+      `)
+      .all(...params, limit, offset);
+
+    const fmtStats = db
+      .prepare(`
+        SELECT file_format, COUNT(*) as count
+        FROM managed_documents
+        WHERE is_deleted = 0 AND publication_status = 'published'
+        GROUP BY file_format
+      `)
+      .all() as Array<{ file_format: string; count: number }>;
+
+    res.json({
+      items: rows,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      formatStats: fmtStats,
+    });
+  });
+
+  app.get('/api/documents/:docUid/preview', (req, res) => {
+    const docUid = String(req.params.docUid || '').trim();
+    const doc = db
+      .prepare("SELECT * FROM managed_documents WHERE doc_uid = ? AND is_deleted = 0 AND publication_status = 'published'")
+      .get(docUid) as any;
+    if (!doc) {
+      res.status(404).json({ error: 'Document not found.' });
+      return;
+    }
+
+    const abs = path.resolve(SKILLVAULT_ROOT, doc.storage_rel_path || '');
+    const fileExists = abs.startsWith(VAULT_GENERAL_DOCUMENTS_DIR + path.sep) && fs.existsSync(abs);
+
+    let previewExcerpt = '';
+    if (['txt', 'md', 'json'].includes(doc.file_format)) {
+      const fullText = doc.editable_text_content || (fileExists ? fs.readFileSync(abs, 'utf8') : '');
+      previewExcerpt = fullText.length > 1400 ? `${fullText.slice(0, 1400)}\n\n... [Sign in to download complete editable file]` : fullText;
+    } else if (doc.file_format === 'docx') {
+      previewExcerpt = `Microsoft Word OOXML Workbook (${Math.max(1, Math.round(Number(doc.file_size_bytes || 0) / 1024))} KB)\n\nIncludes clean structured headings, customizable sections, and printable checklists.\nSign in with your SkillVault account to download the full editable .docx file.`;
+    } else if (doc.file_format === 'doc') {
+      previewExcerpt = `Word Document (${Math.max(1, Math.round(Number(doc.file_size_bytes || 0) / 1024))} KB)\n\nSign in with your SkillVault account to download the complete file.`;
+    } else {
+      previewExcerpt = `PDF Reference Document (${Math.max(1, Math.round(Number(doc.file_size_bytes || 0) / 1024))} KB)\n\nSign in with your SkillVault account to download the complete document.`;
+    }
+
+    res.json({
+      document: {
+        id: doc.id,
+        doc_uid: doc.doc_uid,
+        title: doc.title,
+        description: doc.description,
+        category_slug: doc.category_slug,
+        file_format: doc.file_format,
+        original_filename: doc.original_filename,
+        file_size_bytes: doc.file_size_bytes,
+        sha256: doc.sha256,
+        fileExists,
+      },
+      previewExcerpt,
+    });
+  });
+
+  app.get('/api/documents/:docUid/download', requireAuth, (req: AuthenticatedRequest, res) => {
+    const docUid = String(req.params.docUid || '').trim();
+    const doc = db
+      .prepare("SELECT * FROM managed_documents WHERE doc_uid = ? AND is_deleted = 0 AND publication_status = 'published'")
+      .get(docUid) as any;
+    if (!doc) {
+      res.status(404).json({ error: 'Document not found.' });
+      return;
+    }
+    const abs = path.resolve(SKILLVAULT_ROOT, doc.storage_rel_path || '');
+    if (!abs.startsWith(VAULT_GENERAL_DOCUMENTS_DIR + path.sep) || !fs.existsSync(abs)) {
+      res.status(404).json({ error: 'Document asset missing on disk.' });
+      return;
+    }
+
+    recordAuditLog({
+      actorUserId: req.user?.id,
+      actorRole: req.user?.role || 'customer',
+      action: 'member_document_downloaded',
+      targetType: 'managed_document',
+      targetId: doc.doc_uid,
+      details: { title: doc.title, format: doc.file_format },
+      ipAddress: req.ip,
+    });
+
+    streamFileWithRange(req, res, abs, doc.mime_type || 'application/octet-stream', `attachment; filename="${doc.original_filename}"`);
   });
 }

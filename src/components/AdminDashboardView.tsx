@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   Edit3,
   Eye,
   FilePlus2,
@@ -31,6 +32,9 @@ import { auth, googleProvider } from '../firebase.ts';
 import {
   adminLoginWithFirebaseIdToken,
   apiRequest,
+  createAdminCategory,
+  downloadAdminInventory,
+  downloadProtectedBlob,
   fetchAdminBatches,
   fetchAdminDigitalBook,
   fetchAdminFinanceSummary,
@@ -203,8 +207,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [aiTopic, setAiTopic] = useState('');
   const [aiCatSlug, setAiCatSlug] = useState('artificial-intelligence-technology');
   const [aiPriceNgn, setAiPriceNgn] = useState(5500);
+  const [aiFormat, setAiFormat] = useState<ProductFormat>('both');
   const [aiAutoPublish, setAiAutoPublish] = useState(true);
   const [aiRunning, setAiRunning] = useState(false);
+
+  // Add Product Category modal state
+  const [showAddCategory, setShowAddCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [savingCategory, setSavingCategory] = useState(false);
 
   // Admin password change
   const [currAdminPw, setCurrAdminPw] = useState('');
@@ -821,6 +832,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         body: JSON.stringify({
           topic: aiTopic,
           categorySlug: aiCatSlug,
+          productFormat: aiFormat,
           priceNgn: aiPriceNgn,
           priceUsd: Number((aiPriceNgn / 1000).toFixed(2)),
           priceGbp: Number((aiPriceNgn / 1200).toFixed(2)),
@@ -829,7 +841,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       });
       setAiTopic('');
       setNotice(
-        `AI Guide "${res.product.title}" generated (${res.product.pdf_page_count} pages) and verified on disk.`
+        `AI Guide "${res.product.title}" generated (${res.product.pdf_page_count || 0} PDF pages, ${res.product.word_count || 0} words) and verified on disk.`
       );
       await loadAllAdminData();
       onCatalogUpdated();
@@ -1844,6 +1856,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => downloadAdminInventory('csv')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD4C6] bg-white px-3 py-2 text-xs font-semibold text-[#111B2E] hover:border-[#0D7A5F]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#0D7A5F]" />
+                    <span>CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadAdminInventory('json')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD4C6] bg-white px-3 py-2 text-xs font-semibold text-[#111B2E] hover:border-[#0D7A5F]"
+                  >
+                    <Download className="h-3.5 w-3.5 text-[#0D7A5F]" />
+                    <span>JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddCategory((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DFC793] bg-[#FBF6EC] px-3 py-2 text-xs font-semibold text-[#9A6D1C] hover:border-[#9A6D1C]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Category</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setShowBulkImport(true)}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#111B2E] bg-white px-3.5 py-2 text-xs font-semibold text-[#111B2E] hover:bg-[#111B2E] hover:text-white"
                   >
@@ -1860,6 +1896,66 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </button>
                 </div>
               </div>
+
+              {showAddCategory && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setSavingCategory(true);
+                    setError(null);
+                    try {
+                      const res = await createAdminCategory({
+                        name: newCategoryName,
+                        description: newCategoryDesc,
+                      });
+                      setNotice(`Category "${res.category?.name}" created cleanly.`);
+                      setNewCategoryName('');
+                      setNewCategoryDesc('');
+                      setShowAddCategory(false);
+                      onCatalogUpdated();
+                    } catch (err: any) {
+                      setError(err?.message || 'Unable to create category.');
+                    } finally {
+                      setSavingCategory(false);
+                    }
+                  }}
+                  className="rounded-xl border border-[#DFC793] bg-[#FBF6EC] p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs"
+                >
+                  <div className="md:col-span-4">
+                    <label className="block font-semibold text-[#111B2E]">Category Name *</label>
+                    <input
+                      type="text"
+                      required
+                      minLength={3}
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="e.g. Engineering & Applied Sciences"
+                      className="mt-1 h-9 w-full rounded-lg border border-[#DCD4C6] bg-white px-3"
+                    />
+                  </div>
+                  <div className="md:col-span-6">
+                    <label className="block font-semibold text-[#111B2E]">Category Description *</label>
+                    <input
+                      type="text"
+                      required
+                      minLength={8}
+                      value={newCategoryDesc}
+                      onChange={(e) => setNewCategoryDesc(e.target.value)}
+                      placeholder="Concise description shown across catalog filters..."
+                      className="mt-1 h-9 w-full rounded-lg border border-[#DCD4C6] bg-white px-3"
+                    />
+                  </div>
+                  <div className="md:col-span-2 flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={savingCategory}
+                      className="h-9 flex-1 rounded-lg bg-[#0D7A5F] px-3 font-semibold text-white hover:bg-[#095C47] disabled:opacity-50"
+                    >
+                      {savingCategory ? 'Saving...' : 'Create'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="grid gap-3 md:grid-cols-12 border-t border-[#F0EAE0] pt-4">
                 <div className="relative md:col-span-4">
@@ -2202,6 +2298,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                   : p.product_format === 'pdf_guide'
                                   ? 'PDF Only'
                                   : 'PDF + Digital'}
+                                {p.doc_uid ? ` · ${p.doc_uid}` : ''}
+                              </p>
+                              <p className="font-mono text-[10px] text-[#4A5568]">
+                                {Number(p.purchases_count || 0)} sales · {Number(p.downloads_count || 0)} downloads
                               </p>
                             </div>
                           </div>
@@ -2287,14 +2387,30 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             </button>
 
                             {p.has_pdf && (
-                              <button
-                                type="button"
-                                onClick={() => handlePreviewPdf(p)}
-                                title="Preview PDF"
-                                className="rounded border border-[#DCD4C6] px-2 py-1 hover:border-[#0D7A5F]"
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePreviewPdf(p)}
+                                  title="Preview PDF"
+                                  className="rounded border border-[#DCD4C6] px-2 py-1 hover:border-[#0D7A5F]"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    downloadProtectedBlob(
+                                      `/api/admin/products/${p.id}/download`,
+                                      p.pdf_filename || `${p.slug}.pdf`,
+                                      true
+                                    )
+                                  }
+                                  title="Download PDF"
+                                  className="rounded border border-[#DCD4C6] px-2 py-1 hover:border-[#0D7A5F]"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                </button>
+                              </>
                             )}
 
                             {p.has_digital && (
@@ -2462,14 +2578,28 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#111B2E]">Price (NGN)</label>
-                <input
-                  type="number"
-                  value={aiPriceNgn}
-                  onChange={(e) => setAiPriceNgn(Number(e.target.value))}
-                  className="mt-1 w-full rounded-lg border border-[#DCD4C6] bg-[#FAF7F2] px-3 py-2 font-mono text-sm"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#111B2E]">Edition Format</label>
+                  <select
+                    value={aiFormat}
+                    onChange={(e) => setAiFormat(e.target.value as ProductFormat)}
+                    className="mt-1 w-full rounded-lg border border-[#DCD4C6] bg-[#FAF7F2] px-3 py-2 text-sm"
+                  >
+                    <option value="both">PDF + Digital Book</option>
+                    <option value="pdf_guide">PDF Manual Only</option>
+                    <option value="digital_book">Digital Book Only</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#111B2E]">Price (NGN)</label>
+                  <input
+                    type="number"
+                    value={aiPriceNgn}
+                    onChange={(e) => setAiPriceNgn(Number(e.target.value))}
+                    className="mt-1 w-full rounded-lg border border-[#DCD4C6] bg-[#FAF7F2] px-3 py-2 font-mono text-sm"
+                  />
+                </div>
               </div>
               <label className="flex items-center gap-2 text-xs text-[#4A5568]">
                 <input

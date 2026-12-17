@@ -902,13 +902,14 @@ export function registerVaultAndPlatformRoutes(app: Express): void {
 
   app.post('/api/admin/vault/providers', requireAdmin, async (req: AuthenticatedRequest, res) => {
     const name = String(req.body?.name || '').trim();
-    const providerType = ['secondary_local', 's3_compatible'].includes(req.body?.providerType)
+    const providerType = ['secondary_local', 's3_compatible', 'r2_bucket'].includes(req.body?.providerType)
       ? (req.body.providerType as StorageProviderType)
       : 'secondary_local';
     const rootPathOrBucket = String(req.body?.rootPathOrBucket || '').trim();
     const endpointUrl = String(req.body?.endpointUrl || '').trim();
     const region = String(req.body?.region || 'auto').trim();
-    const envSecretPrefix = String(req.body?.envSecretPrefix || 'S3_VAULT').trim().replace(/[^A-Za-z0-9_]/g, '').toUpperCase();
+    const defaultPrefix = providerType === 'r2_bucket' ? 'R2_VAULT' : 'S3_VAULT';
+    const envSecretPrefix = String(req.body?.envSecretPrefix || defaultPrefix).trim().replace(/[^A-Za-z0-9_]/g, '').toUpperCase();
 
     if (name.length < 2 || !rootPathOrBucket) {
       res.status(400).json({ error: 'Provide a provider name and target folder/bucket name.' });
